@@ -267,9 +267,9 @@ function titleRecord(meta, { vb = 0, eb = 0, keys = [], pages = 0 } = {}) {
   const extra = [];
   const toPages = () => {
     delete data.e;
-    const list = chunkKeys(keys);
-    data.n = list.length;
-    list.forEach((p, j) => extra.push({ id: `t:${id}:k${j}`, title: "", sort, data: { e: p.join(",") } }));
+    const list2 = chunkKeys(keys);
+    data.n = list2.length;
+    list2.forEach((p, j) => extra.push({ id: `t:${id}:k${j}`, title: "", sort, data: { e: p.join(",") } }));
   };
   if (series) {
     data.eb = eb;
@@ -352,13 +352,13 @@ function applyServers(blocks, changes, kinds = {}) {
   const touched = /* @__PURE__ */ new Map();
   for (const c of changes.servers || []) {
     const id = String(c.titleId);
-    let list = touched.get(id);
-    if (!list) touched.set(id, list = []);
-    list.push(c);
+    let list2 = touched.get(id);
+    if (!list2) touched.set(id, list2 = []);
+    list2.push(c);
   }
   const write = [], remove = [], counts = {}, keys = {};
-  for (const [tid, list] of touched) {
-    const kind = kinds[tid] === "s" ? "e" : kinds[tid] === "m" ? "v" : list[0].season == null ? "v" : "e";
+  for (const [tid, list2] of touched) {
+    const kind = kinds[tid] === "s" ? "e" : kinds[tid] === "m" ? "v" : list2[0].season == null ? "v" : "e";
     const g = byTitle.get(tid) || { prefix: kind, old: [] };
     g.old.sort((a, b) => a.n - b.n);
     const entries = [], seen = /* @__PURE__ */ new Set();
@@ -374,7 +374,7 @@ function applyServers(blocks, changes, kinds = {}) {
         }
       }
     }
-    for (const c of list) {
+    for (const c of list2) {
       if (c.season == null !== (g.prefix === "v")) {
         stats.skipped++;
         continue;
@@ -797,7 +797,7 @@ async function openKept(file, o) {
   return keep2(openFile(file, got, { key: o.key }), false);
 }
 var baseKey = (ix) => `${ix.base.id}:${ix.base.parts.map((p) => String(p && p.sha256 || "").slice(0, 8)).join(".")}`;
-var titlesIn = (parts, upto) => parts.slice(0, upto).reduce((n, p) => n + int(p && p.titles), 0);
+var titlesIn = (parts2, upto) => parts2.slice(0, upto).reduce((n, p) => n + int(p && p.titles), 0);
 async function needsBase(ix) {
   const seq = sGet(K.seq);
   if (seq == null) return true;
@@ -826,22 +826,22 @@ function finishBase(ix) {
   for (const k of [K.importBase, K.importPart, K.importCursor, K.importTotal]) sDel(k);
   dropStash();
 }
-function importProgress(parts) {
+function importProgress(parts2) {
   const total = int(sGet(K.importTotal));
   const p = int(sGet(K.importPart));
-  const done = Math.min(total, titlesIn(parts, p) + int(sGet(K.importCursor)));
+  const done = Math.min(total, titlesIn(parts2, p) + int(sGet(K.importCursor)));
   const st = parse(sGet(K.stash), null);
-  const label2 = p < parts.length && !(st && st.sha && parts[p] && st.sha === parts[p].sha256) ? say(`Descargando parte ${p + 1} de ${parts.length}`, `Downloading part ${p + 1} of ${parts.length}`) : say(`Importando el cat\xE1logo: ${done} de ${total} t\xEDtulos`, `Importing the catalog: ${done} of ${total} titles`);
+  const label2 = p < parts2.length && !(st && st.sha && parts2[p] && st.sha === parts2[p].sha256) ? say(`Descargando parte ${p + 1} de ${parts2.length}`, `Downloading part ${p + 1} of ${parts2.length}`) : say(`Importando el cat\xE1logo: ${done} de ${total} t\xEDtulos`, `Importing the catalog: ${done} of ${total} titles`);
   return { done: false, progress: total ? done / total : 0, label: label2 };
 }
 async function importStep(ix, o) {
-  const parts = ix.base.parts;
+  const parts2 = ix.base.parts;
   const p = int(sGet(K.importPart));
-  if (p < parts.length) {
+  if (p < parts2.length) {
     const w0 = Date.now();
-    const doc = await openKept(parts[p], o);
+    const doc = await openKept(parts2[p], o);
     o.m.open += Date.now() - w0;
-    if (!doc) return importProgress(parts);
+    if (!doc) return importProgress(parts2);
     const titles2 = Array.isArray(doc.titles) ? doc.titles : [];
     let cursor = Math.min(int(sGet(K.importCursor)), titles2.length);
     const L2 = loadLists();
@@ -888,7 +888,7 @@ async function importStep(ix, o) {
       sSet(K.importPart, p + 1);
       dropStash();
     }
-    if (cursor < titles2.length || p + 1 < parts.length) return importProgress(parts);
+    if (cursor < titles2.length || p + 1 < parts2.length) return importProgress(parts2);
   }
   finishBase(ix);
   return chunksStatus(ix);
@@ -966,16 +966,16 @@ async function nativeRun(file, o) {
 }
 function nativeProgress(ix, o) {
   if (sGet(K.importBase) == null) return chunksStatus(ix);
-  const parts = ix.base.parts, p = int(sGet(K.importPart)), total = int(sGet(K.importTotal)), done = Math.min(total, titlesIn(parts, p));
+  const parts2 = ix.base.parts, p = int(sGet(K.importPart)), total = int(sGet(K.importTotal)), done = Math.min(total, titlesIn(parts2, p));
   const working = o.phase && o.phase !== "download";
-  return { done: false, progress: total ? done / total : 0, label: working ? say(`Importando parte ${p + 1} de ${parts.length}`, `Importing part ${p + 1} of ${parts.length}`) : say(`Descargando parte ${p + 1} de ${parts.length}`, `Downloading part ${p + 1} of ${parts.length}`) };
+  return { done: false, progress: total ? done / total : 0, label: working ? say(`Importando parte ${p + 1} de ${parts2.length}`, `Importing part ${p + 1} of ${parts2.length}`) : say(`Descargando parte ${p + 1} de ${parts2.length}`, `Downloading part ${p + 1} of ${parts2.length}`) };
 }
 async function nativeStep(ix, o) {
-  const parts = ix.base.parts;
+  const parts2 = ix.base.parts;
   for (; ; ) {
     const base2 = sGet(K.importBase) != null;
     const p = int(sGet(K.importPart));
-    const file = base2 ? parts[p] : pending(ix)[0];
+    const file = base2 ? parts2[p] : pending(ix)[0];
     if (!file) {
       if (base2) finishBase(ix);
       return chunksStatus(ix);
@@ -986,7 +986,7 @@ async function nativeStep(ix, o) {
     applySummary(summary, !base2);
     if (base2) {
       sSet(K.importPart, p + 1);
-      if (p + 1 >= parts.length) finishBase(ix);
+      if (p + 1 >= parts2.length) finishBase(ix);
     } else {
       unhide(summary.filter((t2) => Array.isArray(t2) && t2.length > 1).map((t2) => String(t2[0])));
       sSet(K.seq, Math.max(int(sGet(K.seq)), int(file.to)));
@@ -1070,10 +1070,10 @@ async function buildTitles(slice, metaById, serversOf2) {
 function unhide(ids) {
   if (!ids.length) return;
   try {
-    const list = parse(sGet("noCopy"), []);
-    if (!Array.isArray(list)) return;
-    const kept = list.filter((x) => !(Array.isArray(x) && ids.includes(String(x[0]))));
-    if (kept.length !== list.length) sSet("noCopy", JSON.stringify(kept));
+    const list2 = parse(sGet("noCopy"), []);
+    if (!Array.isArray(list2)) return;
+    const kept = list2.filter((x) => !(Array.isArray(x) && ids.includes(String(x[0]))));
+    if (kept.length !== list2.length) sSet("noCopy", JSON.stringify(kept));
   } catch {
   }
 }
@@ -1212,8 +1212,8 @@ function status() {
   if (importing) {
     total = int(sGet(K.importTotal));
     const ix = storedIndex();
-    const parts = ix && baseKey(ix) === sGet(K.importBase) ? ix.base.parts : [];
-    cursor = Math.min(total, titlesIn(parts, int(sGet(K.importPart))) + int(sGet(K.importCursor)));
+    const parts2 = ix && baseKey(ix) === sGet(K.importBase) ? ix.base.parts : [];
+    cursor = Math.min(total, titlesIn(parts2, int(sGet(K.importPart))) + int(sGet(K.importCursor)));
   }
   const ready2 = sGet(K.seq) != null && !importing;
   const stale = sGet(K.seq) != null && !importing && sGet(K.listsV) !== String(LISTS_V);
@@ -1228,14 +1228,14 @@ var dp = (v) => {
 };
 function caps(ctx) {
   const c = ctx && typeof ctx === "object" ? ctx : {};
-  const list = Array.isArray(c.caps) ? c.caps : [];
+  const list2 = Array.isArray(c.caps) ? c.caps : [];
   const i = c.insets && typeof c.insets === "object" ? c.insets : {};
   return {
-    immersive: list.includes("immersive"),
-    focusDetails: list.includes("focusDetails"),
-    searchHere: list.includes("searchHere"),
-    focusLogo: list.includes("focusLogo"),
-    steadyTimers: list.includes("steadyTimers"),
+    immersive: list2.includes("immersive"),
+    focusDetails: list2.includes("focusDetails"),
+    searchHere: list2.includes("searchHere"),
+    focusLogo: list2.includes("focusLogo"),
+    steadyTimers: list2.includes("steadyTimers"),
     insets: { top: dp(i.top), bottom: dp(i.bottom), left: dp(i.left), right: dp(i.right) }
   };
 }
@@ -1371,7 +1371,7 @@ function tvNav(section2, SEARCH) {
     iconButton("nav-refresh", "refresh", "Recargar", "Reload", "refreshCatalog")
   ] };
 }
-function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back: back2 = [], leading } = {}) {
+function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back = [], leading } = {}) {
   const c = caps(ctx);
   const SEARCH = searchGo(c);
   const tv = ctx && ctx.device === "tv";
@@ -1387,7 +1387,7 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
     ] }] : nodes;
     const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
-    return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back2, ...topScrim, ...content, ...floating] } };
+    return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
   }
   if (tv) {
     return { type: "Scaffold", ...root, body: { type: "Column", key: "cine", children: [tvNav(section2, SEARCH), { type: "Column", key: "cineContent", flex: 1, children: nodes }] } };
@@ -1468,10 +1468,10 @@ function heroSlides(data, kind) {
   }
   const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
   const withPic = (l) => l.filter((c) => c && c.backdrop);
-  let list = withPic(trendingOf(data, kind));
-  let curated = list.length > 0;
-  if (!curated) list = withPic((data && Array.isArray(data.fresh) ? data.fresh : []).filter((c) => !want || c.kind === want));
-  return list.slice(0, MAX_HERO).map((c, i) => {
+  let list2 = withPic(trendingOf(data, kind));
+  let curated = list2.length > 0;
+  if (!curated) list2 = withPic((data && Array.isArray(data.fresh) ? data.fresh : []).filter((c) => !want || c.kind === want));
+  return list2.slice(0, MAX_HERO).map((c, i) => {
     return {
       id: c.id,
       ref: c.ref,
@@ -1576,7 +1576,7 @@ async function ensureLivePreview() {
   return preview;
 }
 var readLivePreview = () => preview;
-var liveCards = (list) => (Array.isArray(list) ? list : []).map(card);
+var liveCards = (list2) => (Array.isArray(list2) ? list2 : []).map(card);
 
 // src/data/colecciones.js
 var URL2 = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/colecciones.json.gz";
@@ -1690,8 +1690,8 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false 
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
   const pv = readLivePreview();
-  const liveRow = (id, es, en, list, more) => {
-    const items = liveCards(list);
+  const liveRow = (id, es, en, list2, more) => {
+    const items = liveCards(list2);
     if (items.length) out.push(channelRail("rail-" + slug2(id), es, en, items, more));
   };
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
@@ -1839,10 +1839,10 @@ function matches(m, ex) {
   return true;
 }
 var idNum2 = (m) => Number(m.i) || 0;
-function sorted(list, o) {
+function sorted(list2, o) {
   const byNew = (a, b) => idNum2(b) - idNum2(a);
   const cmp = o === "az" ? (a, b) => String(a.t).localeCompare(String(b.t), "es", { sensitivity: "base" }) || byNew(a, b) : o === "year" ? (a, b) => yearNum(b.y) - yearNum(a.y) || byNew(a, b) : (a, b) => (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || byNew(a, b);
-  return [...list].sort(cmp);
+  return [...list2].sort(cmp);
 }
 var TX = {
   title: ["Explorar", "Explore"],
@@ -1928,17 +1928,17 @@ var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var isHttp = (u) => typeof u === "string" && /^https?:\/\/\S+$/i.test(u);
 function cleanBytes(b) {
   if (!b || typeof b !== "object") return null;
-  const { parts, partSize, size, mime, head, sora } = b;
+  const { parts: parts2, partSize, size, mime, head, sora } = b;
   let so = null;
   if (sora !== void 0 && sora !== null) {
     if (typeof sora !== "object" || !isHttp(sora.base) || typeof sora.path !== "string" || sora.path.length > 300) return null;
     if (typeof sora.key !== "string" || !/^([0-9a-fA-F]{2})+$/.test(sora.key) || typeof sora.iv !== "string" || !/^([0-9a-fA-F]{2})+$/.test(sora.iv)) return null;
-    if (!Array.isArray(parts) || parts.length) return null;
+    if (!Array.isArray(parts2) || parts2.length) return null;
     so = { base: sora.base, path: sora.path, key: sora.key, iv: sora.iv };
-  } else if (!Array.isArray(parts) || !parts.length || !parts.every(isHttp)) return null;
+  } else if (!Array.isArray(parts2) || !parts2.length || !parts2.every(isHttp)) return null;
   if (!Number.isInteger(partSize) || partSize <= 0 || !Number.isInteger(size) || size <= 0) return null;
   if (typeof mime !== "string" || !/^[a-z]+\/[A-Za-z0-9.+-]{1,100}$/.test(mime)) return null;
-  const n = so ? Math.ceil(size / partSize) : parts.length;
+  const n = so ? Math.ceil(size / partSize) : parts2.length;
   if (size > partSize * n || size <= partSize * (n - 1)) return null;
   let h = null;
   if (head !== void 0 && head !== null) {
@@ -1946,7 +1946,7 @@ function cleanBytes(b) {
     if (typeof head.alg !== "string" || typeof head.key !== "string" || typeof head.iv !== "string") return null;
     h = { length: head.length, alg: head.alg, key: head.key, iv: head.iv };
   }
-  return { parts: parts.slice(), partSize, size, mime, head: h, ...so ? { sora: so } : {} };
+  return { parts: parts2.slice(), partSize, size, mime, head: h, ...so ? { sora: so } : {} };
 }
 function fnv(s) {
   let h = 2166136261, g = 2166136261 ^ 1540483477;
@@ -1963,23 +1963,23 @@ function fnv(s) {
 function saveDescriptor(d) {
   const json = JSON.stringify(d);
   const key = "bf:" + fnv(json);
-  let list = [];
+  let list2 = [];
   try {
-    list = JSON.parse(kino.storage.get(INDEX) || "[]");
+    list2 = JSON.parse(kino.storage.get(INDEX) || "[]");
   } catch {
-    list = [];
+    list2 = [];
   }
-  if (!Array.isArray(list)) list = [];
-  list = list.filter((k) => k !== key);
+  if (!Array.isArray(list2)) list2 = [];
+  list2 = list2.filter((k) => k !== key);
   kino.storage.set(key, json);
-  list.push(key);
-  while (list.length > KEEP) {
+  list2.push(key);
+  while (list2.length > KEEP) {
     try {
-      kino.storage.remove(list.shift());
+      kino.storage.remove(list2.shift());
     } catch {
     }
   }
-  kino.storage.set(INDEX, JSON.stringify(list));
+  kino.storage.set(INDEX, JSON.stringify(list2));
   return key;
 }
 function loadDescriptor(handle) {
@@ -2211,10 +2211,10 @@ function noteSeen(p) {
   }
 }
 function seenSpec(hidden, kind, cats) {
-  const list = seenList().filter((x) => !hidden.has(x.id));
+  const list2 = seenList().filter((x) => !hidden.has(x.id));
   const badges = {};
-  for (const x of list) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
-  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
+  for (const x of list2) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
+  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list2.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
 }
 function latestBadge(m) {
   if (!m || m.k !== "s" || typeof m.e !== "string") return "";
@@ -3204,7 +3204,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
   const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card } : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" \xB7 "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" \xB7 "), backdrop: slides[0].backdrop, slide: slides[0] } : null;
   const slot = (name) => fd ? { focusSlot: name } : {};
   const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";
-  const back2 = [
+  const back = [
     ...lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL2, ...slot("backdrop") }] : [],
     { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL2 },
     { type: "Image", key: "tvScrimDown", url: scrimDown(), fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } }
@@ -3220,7 +3220,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
       { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: lead.sub, textEn: lead.subEn, ...slot("subtitle") }
     ] }] : []
   ] };
-  const list = {
+  const list2 = {
     type: "SingleChildScrollView",
     key: "tvRows",
     gap: 24,
@@ -3228,7 +3228,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
     positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 },
     children: [...importingRows(ctx && ctx.state), ...rows]
   };
-  return shell(ctx, { section: section2, body: [info2, list], back: back2, root: sectionRoot(ctx && ctx.state, section2), inset: false });
+  return shell(ctx, { section: section2, body: [info2, list2], back, root: sectionRoot(ctx && ctx.state, section2), inset: false });
 }
 
 // src/ui/section.js
@@ -3354,61 +3354,138 @@ function liveView(ctx, section2) {
 var FOURK_TICK = "fourkTick";
 var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var slug3 = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, "_").slice(-80);
-var msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin8(es, en) }];
-var back = { type: "Button", key: "fourkBackBtn", ...twin8("Volver", "Back", "label"), onPressed: "fourkBack" };
+var msg = (key, es, en) => ({ type: "Text", key, style: "p", color: "muted", ...twin8(es, en) });
 function card3(it) {
   const k = "fourk-" + slug3(it.url);
-  return { type: "Column", key: k, gap: 4, flex: 1, onTap: { event: "fourkOpen", arg: it.url }, children: [
-    it.poster ? { type: "Image", key: k + "-img", url: it.poster, fit: "cover", aspect: 0.67, alt: it.title, altEn: it.title } : { type: "Spacer", key: k + "-img", h: 160 },
-    { type: "Text", key: k + "-t", style: "caption", maxLines: 2, ...twin8(it.title, it.title) },
+  return { type: "Column", key: k, gap: 4, onTap: { event: "fourkOpen", arg: it.url }, children: [
+    {
+      type: "Image",
+      key: k + "-img",
+      url: it.poster || void 0,
+      aspect: "2:3",
+      fit: "cover",
+      radius: "medium",
+      alt: it.title,
+      altEn: it.title,
+      fallback: { type: "Column", key: k + "-ph", background: "surface", mainAxisAlignment: "center", crossAxisAlignment: "center", children: [{ type: "Icon", key: k + "-phI", name: "movie" }] }
+    },
+    { type: "Text", key: k + "-t", style: "caption", bold: true, maxLines: 2, ...twin8(it.title, it.title) },
     ...it.year ? [{ type: "Text", key: k + "-y", style: "caption", color: "muted", ...twin8(String(it.year), String(it.year)) }] : []
   ] };
 }
+function parts(label2) {
+  const p = String(label2 || "").split(" \xB7 ");
+  const sized = /^\d+(?:\.\d+)? ?[GM]B$/i.test(p[p.length - 1] || "");
+  const size = sized ? p.pop() : "";
+  const n = parseFloat(size) || 0;
+  return {
+    head: p.join(" \xB7 ") || size,
+    size,
+    res: +(/(\d{3,4})p/.exec(label2) || [])[1] || 0,
+    bytes: /MB/i.test(size) ? n / 1024 : n,
+    ep: /^T(\d+) E(\d+)/.exec(label2)
+  };
+}
+function ordered(items, series) {
+  const xs = items.map((it, i) => ({ it, i, p: parts(it.label) }));
+  xs.sort(series ? (a, b) => (a.p.ep && b.p.ep ? +a.p.ep[1] - +b.p.ep[1] || +a.p.ep[2] - +b.p.ep[2] : 0) || a.i - b.i : (a, b) => b.p.res - a.p.res || a.p.bytes - b.p.bytes || a.i - b.i);
+  return xs;
+}
 function detail(d, failed) {
-  if (failed || !d) return [...msg("fourkDetailErr", "No pudimos abrir este t\xEDtulo.", "We could not open this title."), back];
-  const buttons = (d.items || []).map((it, i) => ({
-    type: "Button",
-    key: "fourkPlay-" + i,
-    ...twin8(it.label, it.label, "label"),
-    onPressed: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } }
-  }));
-  return [
-    ...d.poster ? [{ type: "Image", key: "fourkDetailImg", url: d.poster, fit: "contain", h: 240, alt: d.title, altEn: d.title }] : [],
-    { type: "Text", key: "fourkDetailT", style: "h5", bold: true, ...twin8(d.title, d.title) },
-    ...buttons,
-    back
+  if (failed || !d) return [
+    msg("fourkDetailErr", "No pudimos abrir este t\xEDtulo.", "We could not open this title."),
+    { type: "Button", key: "fourkBackBtn", ...twin8("Volver", "Back", "label"), onPressed: "fourkBack" }
   ];
+  const series = d.kind === "s";
+  const rows = ordered(d.items || [], series);
+  const all = (d.items || []).map((x) => x.label).join(" ");
+  const badges = [["4K", /2160p/], ["Dolby Vision", /\bDV\b/], ["HDR", /HDR/]].filter(([, re]) => re.test(all)).map(([t2]) => ({ type: "Badge", key: "fourkBadge-" + slug3(t2), ...twin8(t2, t2) }));
+  const count = rows.length;
+  const what = series ? [`Serie \xB7 ${count} episodios`, `Series \xB7 ${count} episodes`] : [`Pel\xEDcula \xB7 ${count} ${count === 1 ? "copia" : "copias"}`, `Movie \xB7 ${count} ${count === 1 ? "copy" : "copies"}`];
+  const tiles = rows.map(({ it, p }, i) => {
+    const [title, ...rest] = series ? String(it.label).split(" \xB7 ") : [p.head, p.size];
+    const sub = rest.filter(Boolean).join(" \xB7 ");
+    const res2 = p.res >= 2160 ? "4K" : p.res ? p.res + "p" : "";
+    return {
+      type: "ListTile",
+      key: "fourkPlay-" + i,
+      ...twin8(title, title, "title"),
+      ...sub ? twin8(sub, sub, "subtitle") : {},
+      leading: { type: "Icon", key: "fourkPlayI-" + i, name: "play", color: "primary" },
+      ...res2 ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin8(res2, res2) } } : {},
+      onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } }
+    };
+  });
+  return [
+    { type: "Row", key: "fourkHead", gap: 16, crossAxisAlignment: "start", children: [
+      {
+        type: "Image",
+        key: "fourkDetailImg",
+        url: d.poster || void 0,
+        w: 120,
+        aspect: "2:3",
+        fit: "cover",
+        radius: "medium",
+        alt: d.title,
+        altEn: d.title,
+        fallback: { type: "Column", key: "fourkDetailPh", background: "surface", mainAxisAlignment: "center", crossAxisAlignment: "center", children: [{ type: "Icon", key: "fourkDetailPhI", name: "movie" }] }
+      },
+      { type: "Column", key: "fourkHeadInfo", flex: 1, gap: 8, children: [
+        { type: "Text", key: "fourkDetailT", style: "h4", bold: true, maxLines: 3, ...twin8(d.title, d.title) },
+        { type: "Text", key: "fourkDetailWhat", style: "caption", color: "muted", ...twin8(what[0], what[1]) },
+        ...badges.length ? [{ type: "Row", key: "fourkBadges", gap: 8, wrap: true, children: badges }] : []
+      ] }
+    ] },
+    { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin8(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
+    ...series ? [] : [{
+      type: "Text",
+      key: "fourkPickHint",
+      style: "caption",
+      color: "muted",
+      ...twin8("Las copias m\xE1s livianas cargan antes y funcionan en m\xE1s equipos.", "Lighter copies start sooner and play on more devices.")
+    }],
+    { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles }
+  ];
+}
+function list(state, tv) {
+  const q = state.fourkQuery || "";
+  const items = state.fourkItems;
+  const search2 = {
+    type: "TextField",
+    key: "fourkSearch",
+    kind: "search",
+    maxLines: 1,
+    maxLength: 200,
+    value: q,
+    ...twin8("Busca una pel\xEDcula o serie", "Search a movie or series", "hintText"),
+    onSubmitted: "fourkSearch",
+    ...q ? { trailingIcon: "close", ...twin8("Limpiar", "Clear", "trailingLabel"), onTrailingTap: "fourkClear" } : { trailingIcon: "search", ...twin8("Buscar", "Search", "trailingLabel"), onTrailingTap: "fourkSearch" }
+  };
+  const head = q ? [{ type: "Text", key: "fourkFor", style: "h5", bold: true, ...twin8(`Resultados para \xAB${q}\xBB`, `Results for \u201C${q}\u201D`) }] : [{ type: "Text", key: "fourkLatest", style: "h5", bold: true, ...twin8("Lo m\xE1s reciente en 4K", "Latest in 4K") }];
+  const body = !Array.isArray(items) ? [state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando\u2026", "Loading\u2026")] : !items.length ? [msg("fourkNone", "Sin resultados.", "No results.")] : [{ type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, children: items.map(card3) }];
+  return [search2, ...head, ...body];
 }
 function fourkView(ctx) {
   const state = ctx && ctx.state || {};
   const tv = ctx && ctx.device === "tv";
   const c = caps(ctx);
-  const q = state.fourkQuery || "";
   const open = !!(state.fourkDetail || state.fourkDetailFailed);
-  const items = state.fourkItems;
-  const loaded = Array.isArray(items);
-  const list = !loaded ? state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg("fourkNone", "Sin resultados.", "No results.") : [{ type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, flex: 1, children: items.map(card3) }];
-  const content = open ? detail(state.fourkDetail, state.fourkDetailFailed) : [
-    {
-      type: "TextField",
-      key: "fourkSearch",
-      kind: "search",
-      maxLines: 1,
-      value: q,
-      ...twin8("Buscar en 4K", "Search 4K", "hintText"),
-      onSubmitted: "fourkSearch",
-      trailingIcon: "close",
-      ...twin8("Limpiar", "Clear", "trailingLabel"),
-      onTrailingTap: "fourkClear"
-    },
-    ...list
-  ];
-  const body = { type: "Column", key: "fourkPage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
-    ...tv || open ? [] : [navChips("4k")],
-    ...content
+  const loading = !open && !Array.isArray(state.fourkItems) && !state.fourkFailed;
+  const searching = !open && !!state.fourkQuery;
+  const back = open ? "fourkBack" : searching ? "fourkClear" : "nav.home";
+  const appBar = {
+    type: "AppBar",
+    mergeWithKinoBar: true,
+    dense: true,
+    divider: false,
+    leading: open || searching ? { type: "IconButton", key: "fourkLeave", icon: "close", ...twin8(open ? "Cerrar ficha" : "Cerrar b\xFAsqueda", open ? "Close title" : "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "fourkLeave", icon: "arrow_back", ...twin8("Atr\xE1s", "Back", "labelText"), onPressed: back },
+    ...twin8("Contenido 4K", "4K Content", "title")
+  };
+  const pad = { top: 8, bottom: sp(16 + c.insets.bottom), start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
+  const body = { type: "SingleChildScrollView", key: "fourkScroll", flex: 1, children: [
+    { type: "Column", key: "fourkPage", gap: 16, padding: pad, crossAxisAlignment: "stretch", children: open ? detail(state.fourkDetail, state.fourkDetailFailed) : list(state, tv) }
   ] };
-  const root = open ? { onBack: "fourkBack" } : loaded || state.fourkFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: FOURK_TICK } };
-  return shell(ctx, { section: "4k", body, root });
+  return { type: "Scaffold", onBack: back, ...loading ? { every: { ms: 1e3, event: FOURK_TICK } } : {}, appBar, body };
 }
 
 // src/fourk/scraper.js
@@ -3850,8 +3927,8 @@ async function widget() {
     return x && x.kind === "s" && Number.isFinite(x.s) && Number.isFinite(x.e) ? badge(x.s, x.e) : "";
   };
   const items = [];
-  for (const list of lists) {
-    const ids = [...new Set(list)].filter((i) => !hidden.has(i)).slice(0, WIDGET_MAX * 2);
+  for (const list2 of lists) {
+    const ids = [...new Set(list2)].filter((i) => !hidden.has(i)).slice(0, WIDGET_MAX * 2);
     const byId = new Map((await titles(ids)).map((m) => [m.i, m]));
     for (const id of ids) {
       const m = byId.get(String(id));
@@ -3995,11 +4072,11 @@ async function section() {
   const first = [...rows].sort((a, b) => rank(a) - rank(b)).flatMap((r) => r.items).find((i) => i.backdrop);
   return { rows, ...first ? { hero: { title: first.title, image: first.backdrop } } : {} };
 }
-async function kindPage(list, from, kind) {
+async function kindPage(list2, from, kind) {
   const items = [];
   let at = from;
-  for (let scans = 0; at < list.length && items.length < PAGE && scans < GENRE_SCANS; scans++) {
-    const slice = list.slice(at, at + GENRE_SCAN);
+  for (let scans = 0; at < list2.length && items.length < PAGE && scans < GENRE_SCANS; scans++) {
+    const slice = list2.slice(at, at + GENRE_SCAN);
     const byId = new Map((await titles(slice)).map((m) => [m.i, m]));
     for (const id of slice) {
       at++;
@@ -4007,9 +4084,9 @@ async function kindPage(list, from, kind) {
       if (m && m.k === kind && items.push(card2(m)) >= PAGE) break;
     }
   }
-  return { items, next: at < list.length ? String(at) : void 0 };
+  return { items, next: at < list2.length ? String(at) : void 0 };
 }
-function browseTarget(parts) {
+function browseTarget(parts2) {
   const decode2 = (raw) => {
     try {
       return decodeURIComponent(raw);
@@ -4017,52 +4094,52 @@ function browseTarget(parts) {
       return raw;
     }
   };
-  if (parts[1] === "g") {
-    const code2 = Number(parts[3]);
-    return /^(m|s|a|c[1-5])$/.test(String(parts[2])) && parts.length === 4 && isCode(code2) ? { tok: parts[2], code: code2 } : null;
+  if (parts2[1] === "g") {
+    const code2 = Number(parts2[3]);
+    return /^(m|s|a|c[1-5])$/.test(String(parts2[2])) && parts2.length === 4 && isCode(code2) ? { tok: parts2[2], code: code2 } : null;
   }
-  if (parts[1] !== "genre") return null;
+  if (parts2[1] !== "genre") return null;
   let tok = "a", from = 2;
-  if (parts[2] === "c") {
-    const cat = codeOfName(parts[3]);
-    if (parts.length < 5 || !isCat(cat)) return null;
+  if (parts2[2] === "c") {
+    const cat = codeOfName(parts2[3]);
+    if (parts2.length < 5 || !isCat(cat)) return null;
     tok = "c" + cat;
     from = 4;
-  } else if ((parts[2] === "m" || parts[2] === "s") && parts.length >= 4) {
-    tok = parts[2];
+  } else if ((parts2[2] === "m" || parts2[2] === "s") && parts2.length >= 4) {
+    tok = parts2[2];
     from = 3;
   }
-  const code = codeOfName(decode2(parts.slice(from).join(":")));
+  const code = codeOfName(decode2(parts2.slice(from).join(":")));
   return code ? { tok, code } : null;
 }
 async function browse(ref, cursor) {
-  const parts = String(ref).split(":");
+  const parts2 = String(ref).split(":");
   const B = stored("buckets", {});
-  let list, kind = "";
-  const target = browseTarget(parts);
-  if (parts[1] === "h") {
-    const row = curatedRows().find((x) => String(x.r) === String(parts[3]));
-    if (parts.length !== 4 || !/^[msa]$/.test(String(parts[2])) || !HOME_ROW_NAMES[parts[3]]) throw kino.error("not_found", "unknown browse ref: " + ref, { userMessage: t("notFound") });
-    list = row ? row.ids.map(String) : [];
-    if (parts[2] !== "a") kind = parts[2];
-  } else if (parts[1] === "recent") list = unique([...recentBucket(B, "m")[0], ...stored("recentM", [])]);
-  else if (parts[1] === "recentTv") list = unique([...recentBucket(B, "s")[0], ...stored("recentS", [])]);
+  let list2, kind = "";
+  const target = browseTarget(parts2);
+  if (parts2[1] === "h") {
+    const row = curatedRows().find((x) => String(x.r) === String(parts2[3]));
+    if (parts2.length !== 4 || !/^[msa]$/.test(String(parts2[2])) || !HOME_ROW_NAMES[parts2[3]]) throw kino.error("not_found", "unknown browse ref: " + ref, { userMessage: t("notFound") });
+    list2 = row ? row.ids.map(String) : [];
+    if (parts2[2] !== "a") kind = parts2[2];
+  } else if (parts2[1] === "recent") list2 = unique([...recentBucket(B, "m")[0], ...stored("recentM", [])]);
+  else if (parts2[1] === "recentTv") list2 = unique([...recentBucket(B, "s")[0], ...stored("recentS", [])]);
   else if (target && target.tok[0] === "c") {
     const [o, r] = bucketOf(B, `${target.tok.slice(1)}/${target.code}`);
-    list = [...o, ...r];
+    list2 = [...o, ...r];
   } else if (target) {
     if (target.tok === "m" || target.tok === "s") kind = target.tok;
     const g = stored("genres", {});
     const all = Array.isArray(g[target.code]) ? g[target.code] : [];
     const ok = kind ? bucketOf(B, kindKey(kind, target.code))[0] : merge(bucketOf(B, kindKey("m", target.code)), bucketOf(B, kindKey("s", target.code)))[0];
-    list = unique([...ok, ...all]);
+    list2 = unique([...ok, ...all]);
   } else throw kino.error("not_found", "unknown browse ref: " + ref, { userMessage: t("notFound") });
   const hidden = hiddenSet();
-  if (hidden.size) list = list.filter((i) => !hidden.has(String(i)));
+  if (hidden.size) list2 = list2.filter((i) => !hidden.has(String(i)));
   const from = Math.max(0, parseInt(cursor || "0", 10) || 0);
-  if (kind) return kindPage(list, from, kind);
-  const items = await cards(list.slice(from, from + PAGE));
-  return { items, next: from + PAGE < list.length ? String(from + PAGE) : void 0 };
+  if (kind) return kindPage(list2, from, kind);
+  const items = await cards(list2.slice(from, from + PAGE));
+  return { items, next: from + PAGE < list2.length ? String(from + PAGE) : void 0 };
 }
 async function search(query) {
   if (!isSupporter()) return [];
@@ -4152,7 +4229,7 @@ function hash(url) {
   }
   return h.toString(16).padStart(8, "0");
 }
-function ranked(list) {
+function ranked(list2) {
   const pref = String(cfg("audio", "L"));
   const speed = (sv) => typeof sv[3] === "number" ? sv[3] : -1;
   let hs = {};
@@ -4161,7 +4238,7 @@ function ranked(list) {
   } catch {
   }
   const host = (sv) => typeof hs[sv[5]] === "number" ? hs[sv[5]] : 0.5;
-  return list.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
+  return list2.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
 }
 async function serversOf(id, kind, key) {
   const m = await titleOf2(id, kind);
@@ -4173,8 +4250,8 @@ async function serversOf(id, kind, key) {
   const out = [];
   for (let n = 0; n < count; n++) {
     const data = byId.get(`${prefix}:${id}:${n}`)?.data || {};
-    const list = data[key];
-    if (Array.isArray(list)) out.push(...list);
+    const list2 = data[key];
+    if (Array.isArray(list2)) out.push(...list2);
   }
   return out;
 }
@@ -4222,10 +4299,10 @@ async function tryCopy(sv) {
   }
   return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600 } };
 }
-function withQualities(list) {
-  const out = [...list];
-  const urls = new Set(list.map((sv) => sv[0]));
-  for (const sv of list) {
+function withQualities(list2) {
+  const out = [...list2];
+  const urls = new Set(list2.map((sv) => sv[0]));
+  for (const sv of list2) {
     if (sv[5] !== "zapptv") continue;
     const at = sv[0].search(/\/\d+p\/(?!.*\/\d+p\/)/);
     if (at < 0) continue;
@@ -4334,25 +4411,25 @@ async function resolve(ref) {
       throw kino.error("unavailable", "copy failed", { userMessage: t("noStreams") });
     }
   }
-  const list = ranked(all);
+  const list2 = ranked(all);
   const started = Date.now();
   const failed = /* @__PURE__ */ new Set();
   const tried = [];
-  const most = Math.min(list.length, MAX_TRIES);
+  const most = Math.min(list2.length, MAX_TRIES);
   for (let i = 0; i < most && Date.now() - started < TRY_BUDGET_MS; i++) {
-    const r = await tryCopy(list[i]);
+    const r = await tryCopy(list2[i]);
     if (!r.stream) {
-      failed.add(list[i]);
-      tried.push({ url: list[i][0], referer: list[i][4] || null, state: r.state });
+      failed.add(list2[i]);
+      tried.push({ url: list2[i][0], referer: list2[i][4] || null, state: r.state });
       continue;
     }
     if (p.kind === "m") forgetFailed(p.id);
     noteSeen(p);
-    const rest = list.filter((_, j) => j !== i);
+    const rest = list2.filter((_, j) => j !== i);
     const order = [...rest.filter((sv) => !failed.has(sv)), ...rest.filter((sv) => failed.has(sv))];
-    return { ...r.stream, label: r.stream.label || label(list[i]), alternatives: order.map((sv) => ({ label: label(sv), ref: copyRef(p, sv) })) };
+    return { ...r.stream, label: r.stream.label || label(list2[i]), alternatives: order.map((sv) => ({ label: label(sv), ref: copyRef(p, sv) })) };
   }
-  const allDead = tried.length === list.length && tried.every((x) => x.state === "dead") && p.kind === "m";
+  const allDead = tried.length === list2.length && tried.every((x) => x.state === "dead") && p.kind === "m";
   throw await noCopy(s, t0, tried.slice(0, TRIED_MAX), (online) => {
     if (allDead && online) noteFailed(p.id);
   });
