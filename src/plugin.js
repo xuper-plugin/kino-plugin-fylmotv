@@ -30,6 +30,7 @@ import { liveView } from "./live/livepage.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
 import { resolveRadio } from "./live/tunein.js";
+import { resolveDirect } from "./live/direct.js";
 import { menuView, fromOf } from "./ui/menu.js";
 import { readHome, loadHome, homeStale, fetchPreHome } from "./data/home.js";
 import { isEs, MIN_GENRE, stored, hiddenSet, noteFailed, forgetFailed, bucketOf, recentBucket, unique, getAll, titles, yearOf, idsOf, genresOf, card, cards, HOME_ROW_NAMES, curatedRows, curatedSpecs, noteSeen, seenSpec, rowIds, genreNames, genreSpec, dress } from "./data/rows.js";
@@ -484,6 +485,7 @@ const TWINS_MAX = 3;
 async function liveStream(ref) {
   try {
     if (ref.startsWith("radio:")) return await resolveRadio(ref.slice(6));
+    if (ref.startsWith("tv:direct:")) return await resolveDirect(ref);
     if (ref.startsWith("tv:pluto:")) return await resolvePluto(ref.slice(3), null);
     if (ref.startsWith("tv:public8934:")) return await resolvePublicIptv(ref);
   } catch { /* no stream */ }

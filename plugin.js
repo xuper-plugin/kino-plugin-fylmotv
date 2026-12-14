@@ -3372,6 +3372,13 @@ async function resolveRadio(id) {
   }
 }
 
+// src/live/direct.js
+function resolveDirect(ref) {
+  const url = String(ref || "").replace(/^tv:direct:/, "");
+  if (!/^https?:\/\//i.test(url)) return Promise.resolve(null);
+  return Promise.resolve({ url, mime: "application/x-mpegURL", expiresInSeconds: 3600 });
+}
+
 // src/ui/menu.js
 var ICONS = {
   home: "home",
@@ -3981,6 +3988,7 @@ var TWINS_MAX = 3;
 async function liveStream(ref) {
   try {
     if (ref.startsWith("radio:")) return await resolveRadio(ref.slice(6));
+    if (ref.startsWith("tv:direct:")) return await resolveDirect(ref);
     if (ref.startsWith("tv:pluto:")) return await resolvePluto(ref.slice(3), null);
     if (ref.startsWith("tv:public8934:")) return await resolvePublicIptv(ref);
   } catch {
