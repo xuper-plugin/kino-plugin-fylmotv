@@ -18,7 +18,7 @@ export function channelCard(ch, { w } = {}) {
 }
 
 /** The channels in a grid of `cols` columns (3 phone, 6 TV). */
-export const channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, flex: 1, children: items.map((c) => channelCard(c)) });
+export const channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items.map((c) => channelCard(c)) });
 
 /** A home block: heading (with "Ver todos" → the event `more`, when given) and a sideways scroll of fixed-width channel cards. */
 export const channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [

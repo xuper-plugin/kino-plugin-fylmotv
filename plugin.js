@@ -1529,7 +1529,7 @@ function channelCard(ch, { w } = {}) {
     { type: "Text", key: k + "-name", style: "caption", maxLines: 2, ...twin3(ch.title, ch.title) }
   ] };
 }
-var channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, flex: 1, children: items.map((c) => channelCard(c)) });
+var channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items.map((c) => channelCard(c)) });
 var channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [
   { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
     { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin3(title, titleEn) },
@@ -3340,11 +3340,19 @@ function liveView(ctx, section2) {
   const msg2 = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin7(es, en) }];
   const content = !loaded ? state.liveFailed ? msg2("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg2("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg2("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : cur === adultCat(kind) ? [
     msg2("liveAdultNote", "Contenido +18: solo se ve con el c\xF3digo 18+ desbloqueado (Ajustes \u25B8 Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings \u25B8 Parental control).")[0],
-    { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, flex: 1, done: true }
+    { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, done: true }
   ] : [channelGrid(items, tv ? 6 : 3)];
   content.push(...items.length ? pager : []);
-  const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
-    ...tv ? [] : [navChips(section2)],
+  const back = q ? "liveClear" : "nav.home";
+  const appBar = {
+    type: "AppBar",
+    mergeWithKinoBar: true,
+    dense: true,
+    divider: false,
+    leading: q ? { type: "IconButton", key: "liveLeave", icon: "close", ...twin7("Cerrar b\xFAsqueda", "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "liveLeave", icon: "arrow_back", ...twin7("Atr\xE1s", "Back", "labelText"), onPressed: back },
+    ...twin7(kind === "radio" ? "Radio" : "TV en vivo", kind === "radio" ? "Radio" : "Live TV", "title")
+  };
+  const column = { type: "Column", key: "livePage", gap: 12, crossAxisAlignment: "stretch", padding: { top: 8, bottom: sp(16 + c.insets.bottom), start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     {
       type: "TextField",
       key: "liveSearch",
@@ -3362,7 +3370,8 @@ function liveView(ctx, section2) {
     ] },
     ...content
   ] };
-  return shell(ctx, { section: section2, body, root: loaded || state.liveFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: LIVE_TICK } } });
+  const body = { type: "SingleChildScrollView", key: "liveScroll", flex: 1, children: [column] };
+  return { type: "Scaffold", onBack: back, ...loaded || state.liveFailed ? {} : { every: { ms: 1e3, event: LIVE_TICK } }, appBar, body };
 }
 
 // src/fourk/page.js

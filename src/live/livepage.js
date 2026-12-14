@@ -1,6 +1,7 @@
-// The TV / Radio page: the section pills, a search box, category chips and the channel grid. A pure view of `state`
-// (liveQuery, liveCat) and of the kept lists (src/live/live.js); the events in plugin.js load them.
-import { shell, navChips, sp } from "../ui/shell.js";
+// The TV / Radio page, a page of its own like 4K: Kino's bar (back arrow and title; no header, pills, reload or search),
+// a search box, category chips and the channel grid. A pure view of `state` (liveQuery, liveCat, livePage) and of the kept
+// lists (src/live/live.js); the events in plugin.js load them.
+import { sp } from "../ui/shell.js";
 import { caps } from "../ui/caps.js";
 import { channelGrid } from "./card.js";
 import { readLive, liveCats, liveList, adultCat } from "./live.js";
@@ -37,15 +38,22 @@ export function liveView(ctx, section) {
       : cur === adultCat(kind)
         // 18+: Kino's own grid with adult items, so Kino's 18+ lock (Ajustes ▸ Control parental) hides them; never our own cards
         ? [msg("liveAdultNote", "Contenido +18: solo se ve con el código 18+ desbloqueado (Ajustes ▸ Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings ▸ Parental control).")[0],
-          { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, flex: 1, done: true }]
+          { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, done: true }]
         : [channelGrid(items, tv ? 6 : 3)];
   content.push(...(items.length ? pager : []));
-  const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
-    ...(tv ? [] : [navChips(section)]),
+  const back = q ? "liveClear" : "nav.home"; // the bar's button clears a search (an X) before it leaves the page (an arrow)
+  const appBar = { type: "AppBar", mergeWithKinoBar: true, dense: true, divider: false,
+    leading: q
+      ? { type: "IconButton", key: "liveLeave", icon: "close", ...twin("Cerrar búsqueda", "Close search", "labelText"), onPressed: back }
+      : { type: "IconButton", key: "liveLeave", icon: "arrow_back", ...twin("Atrás", "Back", "labelText"), onPressed: back },
+    ...twin(kind === "radio" ? "Radio" : "TV en vivo", kind === "radio" ? "Radio" : "Live TV", "title") };
+  // the whole page scrolls, like 4K (search, chips, channels and the pager); a grid sharing the height cut its rows
+  const column = { type: "Column", key: "livePage", gap: 12, crossAxisAlignment: "stretch", padding: { top: 8, bottom: sp(16 + c.insets.bottom), start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     { type: "TextField", key: "liveSearch", kind: "search", maxLines: 1, value: q, ...twin("Buscar canales", "Search channels", "hintText"),
       onSubmitted: "liveSearch", trailingIcon: "close", ...twin("Limpiar", "Clear", "trailingLabel"), onTrailingTap: "liveClear" },
     { type: "SingleChildScrollView", key: "liveChips", direction: "horizontal", children: [
       { type: "Row", key: "liveChipsRow", gap: 8, children: [chip("", "Todas", "All"), ...cats] }] },
     ...content] };
-  return shell(ctx, { section, body, root: loaded || state.liveFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1000, event: LIVE_TICK } } });
+  const body = { type: "SingleChildScrollView", key: "liveScroll", flex: 1, children: [column] };
+  return { type: "Scaffold", onBack: back, ...(loaded || state.liveFailed ? {} : { every: { ms: 1000, event: LIVE_TICK } }), appBar, body };
 }

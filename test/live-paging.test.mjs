@@ -20,6 +20,12 @@ test("en vivo: una lista enorme no pasa del límite de nodos de Kino y se pagina
   await ensureLive("tv");
 
   const first = view({});
+  assert.equal(first.type, "Scaffold");
+  assert.equal(first.body.type, "SingleChildScrollView", "toda la página hace scroll");
+  assert.equal(first.appBar.title, "TV en vivo", "barra propia con título");
+  assert.equal(first.appBar.leading.icon, "arrow_back");
+  assert.ok(!nodes(first).some((n) => /^(headerLogo|navChips|nav\.)/.test(String(n.key || ""))), "sin logo ni pills del header");
+  assert.equal(view({ liveQuery: "espn" }).appBar.leading.icon, "close", "buscando: la X limpia la búsqueda");
   assert.deepEqual(checkScreenTree(first).dropped, [], "Todas: nada descartado por Kino");
   const titles = (t) => nodes(t).filter((n) => String(n.key || "").endsWith("-name")).map((n) => n.text);
   assert.equal(titles(first)[0], "Canal 0");
