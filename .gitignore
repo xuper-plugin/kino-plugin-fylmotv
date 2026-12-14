@@ -5,3 +5,6 @@ dist-catalog/
 .kino-cookies.json
 .kino-shared.json
 .kino-storage.json
+
+# datos del en vivo (viven en el release, no en el repo)
+live-*.json.gz

@@ -27,7 +27,24 @@ export function liveList(kind, { cat, query } = {}) {
   if (!d) return [];
   const q = norm(query);
   return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat))
-    .map((c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo }));
+    .map(card);
 }
+const card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo });
+let preview = null;
+/** The home preview (20 channels per kind, one small gzip JSON): downloaded once and kept; null when it never came in. Never throws. */
+export async function ensureLivePreview() {
+  if (preview) return preview;
+  try {
+    const r = await kino.fetch(URL("preview"), { timeoutMs: 8000 });
+    if (!r || !r.ok) return preview;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.tv) && Array.isArray(d.radio)) preview = d;
+  } catch { /* offline: the home goes without the live rows */ }
+  return preview;
+}
+/** What is kept, no network (for the pure view). */
+export const readLivePreview = () => preview;
+/** Raw preview channels as card items. */
+export const liveCards = (list) => (Array.isArray(list) ? list : []).map(card);
 /** Forgets the kept lists (tests). */
-export const clearLive = () => { for (const k of Object.keys(mem)) delete mem[k]; };
+export const clearLive = () => { for (const k of Object.keys(mem)) delete mem[k]; preview = null; };

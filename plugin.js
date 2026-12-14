@@ -1516,6 +1516,46 @@ function heroView(ctx, slides) {
 }
 var heroSkeleton = () => ({ type: "Skeleton", key: "heroSkeleton", shape: "block", height: HERO_H });
 
+// src/live/live.js
+var URL = (kind) => `https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/live/live-${kind}.json.gz`;
+var mem = {};
+var safeId = (ref) => String(ref).replace(/[^A-Za-z0-9._~-]/g, "_");
+var norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+async function ensureLive(kind) {
+  if (mem[kind]) return mem[kind];
+  try {
+    const r = await kino.fetch(URL(kind), { timeoutMs: 8e3 });
+    if (!r || !r.ok) return mem[kind] || null;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.channels)) mem[kind] = { categories: Array.isArray(d.categories) ? d.categories : [], channels: d.channels };
+  } catch {
+  }
+  return mem[kind] || null;
+}
+var readLive = (kind) => mem[kind] || null;
+var liveCats = (kind) => mem[kind] ? mem[kind].categories : [];
+function liveList(kind, { cat, query } = {}) {
+  const d = mem[kind];
+  if (!d) return [];
+  const q = norm(query);
+  return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat)).map(card);
+}
+var card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo });
+var preview = null;
+async function ensureLivePreview() {
+  if (preview) return preview;
+  try {
+    const r = await kino.fetch(URL("preview"), { timeoutMs: 8e3 });
+    if (!r || !r.ok) return preview;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.tv) && Array.isArray(d.radio)) preview = d;
+  } catch {
+  }
+  return preview;
+}
+var readLivePreview = () => preview;
+var liveCards = (list) => (Array.isArray(list) ? list : []).map(card);
+
 // src/ui/rows.js
 var TOP_N = 10;
 var MOODS = [
@@ -1600,7 +1640,14 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false 
   const seen = by("seen");
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
+  const pv = readLivePreview();
+  const liveRow = (id, es, en, list) => {
+    const items = liveCards(list);
+    if (items.length) out.push(railNode({ id, title: es, titleEn: en, items }));
+  };
+  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
   if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
+  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));
   if (!(data && data.noMoods)) out.push(moodsNode({ row: moodsRow }));
@@ -2032,7 +2079,7 @@ var idsOf = (m) => {
   return ids;
 };
 var genresOf2 = (m) => codesOf(m.g).map((c) => nameOf(c, isEs()));
-function card(m) {
+function card2(m) {
   const tv = m.k === "s";
   return {
     id: (tv ? "s" : "m") + m.i,
@@ -2048,7 +2095,7 @@ function card(m) {
     ids: idsOf(m)
   };
 }
-var cards = async (ids) => (await titles(ids)).map(card);
+var cards = async (ids) => (await titles(ids)).map(card2);
 var HOME_ROW_NAMES = {
   1: ["Tendencias", "Trending"],
   2: ["Pel\xEDculas en tendencia", "Trending movies"],
@@ -2117,7 +2164,7 @@ var genreSpec = (code, ref, ids) => ({ id: "genre." + code, title: nameOf(code, 
 async function dress(specs, candidates = []) {
   const all = unique([...specs.flatMap((r) => r.ids), ...candidates]);
   const byId = new Map((await titles(all)).map((m) => [m.i, m]));
-  const cardsOf = (ids) => ids.map((i) => byId.get(i)).filter(Boolean).map(card);
+  const cardsOf = (ids) => ids.map((i) => byId.get(i)).filter(Boolean).map(card2);
   const fits = (spec, i) => {
     const m = byId.get(i);
     return !!m && (!spec.only || m.k === spec.only) && (!spec.has || codesOf(m.g).some((c) => spec.has.includes(c)));
@@ -2127,7 +2174,7 @@ async function dress(specs, candidates = []) {
     const items = ids.filter((i) => fits(spec, i)).slice(0, max || HOME_ROW).map((i) => {
       const m = byId.get(i);
       const b = badges && badges[i] ? badges[i] : badge2 ? badge2(m) : "";
-      return b ? { ...card(m), badges: [b] } : card(m);
+      return b ? { ...card2(m), badges: [b] } : card2(m);
     });
     return { ...r, items, need: min || 1 };
   }).filter((r) => r.items.length >= r.need).map(({ need, ...r }) => r);
@@ -2141,7 +2188,7 @@ async function dress(specs, candidates = []) {
       }
     }
   }
-  const slides = candidates.map((i) => byId.get(i)).filter((m) => m && m.b).slice(0, SLIDES).map(card);
+  const slides = candidates.map((i) => byId.get(i)).filter((m) => m && m.b).slice(0, SLIDES).map(card2);
   return { rows, slides, byId };
 }
 function slideIds(bucket, hidden) {
@@ -2295,20 +2342,20 @@ function recentOf(keys, tabs) {
   const byKey = /* @__PURE__ */ new Map();
   for (const data of tabs) {
     for (const rail2 of data.rails) {
-      for (const card2 of rail2.items) {
-        const ks = [card2.ref];
-        if (card2.ids && card2.ids.tmdb) ks.push(`t:${card2.ids.tmdb}`);
-        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card2);
+      for (const card3 of rail2.items) {
+        const ks = [card3.ref];
+        if (card3.ids && card3.ids.tmdb) ks.push(`t:${card3.ids.tmdb}`);
+        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card3);
       }
     }
   }
   const out = [];
   const used = /* @__PURE__ */ new Set();
   for (const key of keys) {
-    const card2 = byKey.get(key);
-    if (card2 && !used.has(card2.id)) {
-      used.add(card2.id);
-      out.push(card2);
+    const card3 = byKey.get(key);
+    if (card3 && !used.has(card3.id)) {
+      used.add(card3.id);
+      out.push(card3);
     }
   }
   return out;
@@ -3050,18 +3097,18 @@ var INFO_H = 240;
 var NAV_CLEAR = 64;
 var POSTER_H = 160;
 var FILL2 = { top: 0, left: 0, right: 0, bottom: 0 };
-function focusDataOf(data, card2, withLogo = false) {
-  const l = lineOf(data, card2);
+function focusDataOf(data, card3, withLogo = false) {
+  const l = lineOf(data, card3);
   return {
-    ...card2.backdrop ? { backdrop: card2.backdrop } : {},
-    title: card2.title,
-    titleEn: card2.title,
+    ...card3.backdrop ? { backdrop: card3.backdrop } : {},
+    title: card3.title,
+    titleEn: card3.title,
     subtitle: [l.sub, l.langs].filter(Boolean).join(" \xB7 "),
     subtitleEn: [l.subEn, l.langsEn].filter(Boolean).join(" \xB7 "),
-    ref: card2.ref,
-    kind: card2.kind,
-    id: card2.id,
-    ...withLogo && data && data.logo && data.logo[card2.id] ? { logo: data.logo[card2.id] } : {}
+    ref: card3.ref,
+    kind: card3.kind,
+    id: card3.id,
+    ...withLogo && data && data.logo && data.logo[card3.id] ? { logo: data.logo[card3.id] } : {}
     // the title's logo (caps focusLogo)
   };
 }
@@ -3075,9 +3122,9 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
   let firstBackdrop = "";
   const fl = fd && c.focusLogo;
   let firstLogo = "";
-  const focus = (card2) => {
-    const f = focusDataOf(data, card2, fl);
-    if (!first) first = { card: card2, f };
+  const focus = (card3) => {
+    const f = focusDataOf(data, card3, fl);
+    if (!first) first = { card: card3, f };
     if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop;
     if (!firstLogo && f.logo) firstLogo = f.logo;
     return f;
@@ -3183,31 +3230,6 @@ function sectionTree(ctx, data, section2) {
   cache.set(key, tree);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return tree;
-}
-
-// src/live/live.js
-var URL = (kind) => `https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/live/live-${kind}.json.gz`;
-var mem = {};
-var safeId = (ref) => String(ref).replace(/[^A-Za-z0-9._~-]/g, "_");
-var norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-async function ensureLive(kind) {
-  if (mem[kind]) return mem[kind];
-  try {
-    const r = await kino.fetch(URL(kind), { timeoutMs: 8e3 });
-    if (!r || !r.ok) return mem[kind] || null;
-    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
-    if (d && Array.isArray(d.channels)) mem[kind] = { categories: Array.isArray(d.categories) ? d.categories : [], channels: d.channels };
-  } catch {
-  }
-  return mem[kind] || null;
-}
-var readLive = (kind) => mem[kind] || null;
-var liveCats = (kind) => mem[kind] ? mem[kind].categories : [];
-function liveList(kind, { cat, query } = {}) {
-  const d = mem[kind];
-  if (!d) return [];
-  const q = norm(query);
-  return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat)).map((c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo }));
 }
 
 // src/live/livepage.js
@@ -3570,7 +3592,7 @@ async function widget() {
     for (const id of ids) {
       const m = byId.get(String(id));
       if (!m || m.adult === true || !m.t) continue;
-      const c = card(m);
+      const c = card2(m);
       const subtitle = sub(m);
       items.push({ title: cut2(m.t, 60), ...subtitle ? { subtitle: cut2(subtitle, 60) } : {}, ...pictures(c), ref: c.ref, kind: c.kind, id: c.id });
       if (items.length >= WIDGET_MAX) break;
@@ -3674,6 +3696,7 @@ async function homeStep(now = Date.now()) {
 async function home() {
   if (!isSupporter()) return [];
   await homeStep();
+  await ensureLivePreview();
   const B = stored("buckets", {});
   const M = recentBucket(B, "m"), S = recentBucket(B, "s");
   if (!M[0].length && !M[1].length && !S[0].length && !S[1].length) return [];
@@ -3716,7 +3739,7 @@ async function kindPage(list, from, kind) {
     for (const id of slice) {
       at++;
       const m = byId.get(String(id));
-      if (m && m.k === kind && items.push(card(m)) >= PAGE) break;
+      if (m && m.k === kind && items.push(card2(m)) >= PAGE) break;
     }
   }
   return { items, next: at < list.length ? String(at) : void 0 };
@@ -4213,7 +4236,7 @@ async function exView(c) {
   const state = c.state || {};
   const ex = exState(state);
   const have = exMemo && exMemo.key === exKey(ex);
-  return exploreTree({ ex, genres: exGenres(), items: have ? sorted(exMemo.recs, ex.o).slice(0, ex.n).map(card) : null, total: have ? exMemo.total : 0, ctx: c });
+  return exploreTree({ ex, genres: exGenres(), items: have ? sorted(exMemo.recs, ex.o).slice(0, ex.n).map(card2) : null, total: have ? exMemo.total : 0, ctx: c });
 }
 var EX_EVENTS = {
   exKind: (ex, v) => ({ ...ex, k: v }),
@@ -4357,6 +4380,7 @@ async function screenEvent(ev) {
         return { close: true };
       case HOME_TICK:
         try {
+          await ensureLivePreview();
           await loadHome();
           return { state: { homeLoad: false, homeFailed: false } };
         } catch (e) {

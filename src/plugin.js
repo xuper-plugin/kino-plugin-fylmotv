@@ -25,7 +25,7 @@ import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
 import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
 import { sectionTree } from "./ui/section.js";
-import { ensureLive, norm as normLive } from "./live/live.js";
+import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
@@ -140,6 +140,7 @@ export async function homeStep(now = Date.now()) {
 export async function home() {
   if (!isSupporter()) return [];
   await homeStep();
+  await ensureLivePreview();
   const B = stored("buckets", {});
   const M = recentBucket(B, "m"), S = recentBucket(B, "s");
   if (!M[0].length && !M[1].length && !S[0].length && !S[1].length) return [];
@@ -857,7 +858,7 @@ export async function screenEvent(ev) {
       case "close_screen":
         return { close: true };
       case HOME_TICK:
-        try { await loadHome(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
+        try { await ensureLivePreview(); await loadHome(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
           try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
           return { state: { homeLoad: false, homeFailed: true } };
         }
