@@ -74,5 +74,12 @@
       "menu",
       "settings"
     ]
+  },
+  "secrets": {
+    "tmdbKey": "kino-sealed:v1:f4_SABJtFJjdf9QsR69gND5YrX9GyNPGJD7JWVuGownX82gmsPP8ZKLZeuM5CejvVTFm2fXCr5K8OkZHcxhilaseOzTf7yGlQKnlfspneJNm5PFM5HlEZHE2KMA"
+  },
+  "signature": {
+    "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
+    "value": "b3789b4ef3122f00e348671b186fd57c2b926bc493418dc5af1e35411832c8918f471e7164de78cfda3114fe1eb3357920ba1a5680d9a772f903e321eeda9e01"
   }
 }
