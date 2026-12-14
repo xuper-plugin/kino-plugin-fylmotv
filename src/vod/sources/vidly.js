@@ -15,13 +15,13 @@ export async function resolve(p) {
   try {
     if (!p || !kinds.includes(p.kind)) return null;
     const page = p.kind === "movie" ? `${SITE}/movie/${p.id}` : `${SITE}/tv/${p.id}/${p.season}/${p.episode}`;
-    const res = await kino.fetch(page, { headers: { "User-Agent": UA, Origin: SITE, Referer: SITE + "/" }, timeoutMs: 12000, maxBytes: 524288 });
+    const res = await kino.fetch(page, { headers: { "User-Agent": UA, Origin: SITE, Referer: SITE + "/" }, timeoutMs: 6000, maxBytes: 524288 });
     if (!res.ok || res.status < 200 || res.status >= 300) return null;
     const m = /<link rel="preload" href="([^"]+)" as="fetch"/.exec(await res.text());
     const url = m && m[1].replace(/&amp;/g, "&");
     if (!url || !url.startsWith("http")) return null;
     const headers = { "User-Agent": UA, Origin: SITE, Referer: page };
-    const probe = await kino.fetch(url, { headers, timeoutMs: 12000, maxBytes: 4096 });
+    const probe = await kino.fetch(url, { headers, timeoutMs: 6000, maxBytes: 4096 });
     if (!probe.ok) return null;
     return { url, label: name, headers, ...(/m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {}) };
   } catch { return null; }

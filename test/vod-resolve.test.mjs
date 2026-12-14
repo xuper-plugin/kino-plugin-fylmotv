@@ -162,3 +162,12 @@ test("verificación: verify:false no hace fetch", async () => {
   assert.equal(r.url, "https://a/x.m3u8");
   assert.equal(calls.length, 0);
 });
+
+test("agregador: tras el primer stream espera solo la gracia, no el deadline", async () => {
+  globalThis.kino = { ...globalThis.kino, sleep };
+  const srcs = [fake("a", () => ({ url: "https://a/x.m3u8" })), fake("hang", () => sleep(5000))];
+  const t = Date.now();
+  const r = await resolveVod("m:1", srcs, { graceMs: 300, deadlineMs: 15000, verify: false });
+  assert.ok(Date.now() - t < 1500, `tardó ${Date.now() - t} ms`);
+  assert.equal(r.url, "https://a/x.m3u8");
+});

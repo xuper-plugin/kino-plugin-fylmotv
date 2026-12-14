@@ -1,9 +1,10 @@
 import { parseRef } from "../ref.js";
 import { SOURCES } from "./sources/index.js";
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 6;
 const DEADLINE_MS = 15000; // Kino gives resolve() 20 s without a browser
 const EARLY_STOP = 3;      // good streams that make us stop waiting for more fast sources
+const GRACE_MS = 3000;     // once the first stream is in, wait at most this long for more (like latino's EARLY)
 const MAX_ALTS = 5;
 
 // Quality hint from label/url ("1080p", "4K"); 0 = no signal (then arrival order is kept).
@@ -44,12 +45,12 @@ async function run(src, parsed) {
 
 // Fast sources in parallel (pool of `concurrency`), stops at `earlyStop` streams, all done, or deadline.
 // QuickJS (Kino) has no setTimeout: the deadline is a kino.sleep watchdog in short steps.
-function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop }) {
+function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop, graceMs }) {
   return new Promise((done) => {
     const got = [];
     let next = 0, active = 0, finished = false;
     const finish = () => { if (!finished) { finished = true; done(got); } };
-    const end = Date.now() + deadlineMs;
+    let end = Date.now() + deadlineMs;
     if (typeof kino !== "undefined" && typeof kino.sleep === "function") {
       (async () => { while (!finished && Date.now() < end) await kino.sleep(Math.min(250, end - Date.now())); finish(); })().catch(finish);
     }
@@ -59,7 +60,10 @@ function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop }) {
       while (active < concurrency && next < list.length) {
         const src = list[next++];
         active++;
-        run(src, parsed).then((s) => { if (s && !finished) got.push(s); active--; pump(); });
+        run(src, parsed).then((s) => {
+          if (s && !finished && got.push(s) === 1) end = Math.min(end, Date.now() + graceMs); // first in: short grace
+          active--; pump();
+        });
       }
     };
     pump();
@@ -78,6 +82,7 @@ export async function resolveVod(ref, sources = SOURCES, opts = {}) {
     concurrency: opts.concurrency ?? CONCURRENCY,
     deadlineMs: opts.deadlineMs ?? DEADLINE_MS,
     earlyStop: opts.earlyStop ?? EARLY_STOP,
+    graceMs: opts.graceMs ?? GRACE_MS,
   });
   if (!streams.length) {
     for (const src of usable.filter((s) => s.slow)) { // expensive: one at a time, first hit wins

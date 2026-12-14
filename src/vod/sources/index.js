@@ -32,4 +32,4 @@ import * as tioplus from "../scrapers/sources/tioplus.js";
 const SCRAPERS = [lamovie, hackstore, cinecalidad, seriesmetro, seriesflix, embed69, zoowomaniacos, deepflix, pelisplus, pelispanda, tioplus].map(scraperSource);
 
 // Priority order: fast API/page sources first, slow multi-step / WebView-capture ones last. Tunable after device testing.
-export const SOURCES = [frembed, filmu, vidout, vidly, pressplay, dexter, nxsha, cinejoy, mapple, server1, watched, fourk, moviesdrive, ...SCRAPERS];
+export const SOURCES = [mapple, pressplay, filmu, vidout, nxsha, dexter, fourk, server1, moviesdrive, ...SCRAPERS, frembed, vidly, cinejoy, watched];

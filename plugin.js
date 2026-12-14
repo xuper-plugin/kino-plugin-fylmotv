@@ -860,7 +860,7 @@ var kinds2 = ["movie", "episode"];
 var apiUrl = (p) => p.kind === "movie" ? `${SITE2}/api/films?id=${p.id}&idType=tmdb` : `${SITE2}/api/series?id=${p.id}&sa=${p.season}&epi=${p.episode}&idType=tmdb`;
 async function embedFromLink(link) {
   try {
-    const r = await kino.fetch(SITE2 + link, { headers: HEADERS, redirect: "manual", timeoutMs: 12e3 });
+    const r = await kino.fetch(SITE2 + link, { headers: HEADERS, redirect: "manual", timeoutMs: 6e3 });
     const loc = r.headers && r.headers.location;
     if (!loc) return null;
     const m = /[?&]url=(https?:\/\/[^&]+)/.exec(loc);
@@ -872,7 +872,7 @@ async function embedFromLink(link) {
 async function embeds(p) {
   let res;
   try {
-    res = await kino.fetch(apiUrl(p), { headers: HEADERS, timeoutMs: 12e3, maxBytes: 65536 });
+    res = await kino.fetch(apiUrl(p), { headers: HEADERS, timeoutMs: 6e3, maxBytes: 65536 });
   } catch {
     return [];
   }
@@ -1010,13 +1010,13 @@ async function resolve5(p) {
   try {
     if (!p || !kinds5.includes(p.kind)) return null;
     const page3 = p.kind === "movie" ? `${SITE5}/movie/${p.id}` : `${SITE5}/tv/${p.id}/${p.season}/${p.episode}`;
-    const res = await kino.fetch(page3, { headers: { "User-Agent": UA4, Origin: SITE5, Referer: SITE5 + "/" }, timeoutMs: 12e3, maxBytes: 524288 });
+    const res = await kino.fetch(page3, { headers: { "User-Agent": UA4, Origin: SITE5, Referer: SITE5 + "/" }, timeoutMs: 6e3, maxBytes: 524288 });
     if (!res.ok || res.status < 200 || res.status >= 300) return null;
     const m = /<link rel="preload" href="([^"]+)" as="fetch"/.exec(await res.text());
     const url = m && m[1].replace(/&amp;/g, "&");
     if (!url || !url.startsWith("http")) return null;
     const headers = { "User-Agent": UA4, Origin: SITE5, Referer: page3 };
-    const probe = await kino.fetch(url, { headers, timeoutMs: 12e3, maxBytes: 4096 });
+    const probe = await kino.fetch(url, { headers, timeoutMs: 6e3, maxBytes: 4096 });
     if (!probe.ok) return null;
     return { url, label: name5, headers, .../m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {} };
   } catch {
@@ -1229,8 +1229,7 @@ __export(mapple_exports, {
   kinds: () => kinds9,
   name: () => name9,
   resolve: () => resolve9,
-  sha256Words: () => sha256Words,
-  slow: () => slow2
+  sha256Words: () => sha256Words
 });
 var SITE8 = "https://mapple.fun";
 var UA7 = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -1238,7 +1237,6 @@ var SOURCES = ["mapple", "s25", "s10", "s2", "s28", "s19", "s12", "s4", "s6", "s
 var id9 = "mapple";
 var name9 = "Mapple";
 var kinds9 = ["movie", "episode"];
-var slow2 = true;
 var K = new Uint32Array([
   1116352408,
   1899447441,
@@ -1821,7 +1819,7 @@ __export(watched_exports, {
   kinds: () => kinds13,
   name: () => name13,
   resolve: () => resolve13,
-  slow: () => slow3
+  slow: () => slow2
 });
 var SITE12 = "https://watched.cx";
 var UA11 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -1832,7 +1830,7 @@ var DROP_HEADERS2 = /* @__PURE__ */ new Set(["host", "range", "accept-encoding",
 var id13 = "watched";
 var name13 = "Watched";
 var kinds13 = ["movie", "episode"];
-var slow3 = true;
+var slow2 = true;
 var pageUrl = (p) => p.kind === "movie" ? `${SITE12}/movie/${p.id}` : `${SITE12}/tv/${p.id}?s=${p.season}&e=${p.episode}`;
 function rank(url) {
   const path = String(url).split("#")[0].split("?")[0].toLowerCase();
@@ -1891,7 +1889,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.2",
+  version: "0.2.3",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -1993,7 +1991,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "0a34ff587e5f0cb3b17937ca7b4536a83690f38a649342f13f90ab04b64c107a1bee5c32ed79918b40556d1753494f8ea997e2680c648a2b2fff45713dba8c04"
+    value: "aede066d8d96f92740bd1642fd5a13788f77b5f5c3253de5491a04458830b806ac87445a5a1c45b829e4d735425840111d9e52d843d947172f8d4d6a3adfdf01"
   }
 };
 
@@ -3414,12 +3412,13 @@ async function list11(title, { req }) {
 
 // src/vod/sources/index.js
 var SCRAPERS2 = [lamovie_exports, hackstore_exports, cinecalidad_exports, seriesmetro_exports, seriesflix_exports, embed69_exports, zoowomaniacos_exports, deepflix_exports, pelisplus_exports, pelispanda_exports, tioplus_exports].map(scraperSource);
-var SOURCES2 = [frembed_exports, filmu_exports, vidout_exports, vidly_exports, pressplay_exports, dexter_exports, nxsha_exports, cinejoy_exports, mapple_exports, server1_exports, watched_exports, fourk_exports, moviesdrive_exports, ...SCRAPERS2];
+var SOURCES2 = [mapple_exports, pressplay_exports, filmu_exports, vidout_exports, nxsha_exports, dexter_exports, fourk_exports, server1_exports, moviesdrive_exports, ...SCRAPERS2, frembed_exports, vidly_exports, cinejoy_exports, watched_exports];
 
 // src/vod/resolve.js
-var CONCURRENCY2 = 4;
+var CONCURRENCY2 = 6;
 var DEADLINE_MS2 = 15e3;
 var EARLY_STOP = 3;
+var GRACE_MS = 3e3;
 var MAX_ALTS = 5;
 function quality3(s) {
   const t = `${s.label || ""} ${s.url}`;
@@ -3452,7 +3451,7 @@ async function run3(src, parsed) {
     return null;
   }
 }
-function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop }) {
+function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop, graceMs }) {
   return new Promise((done) => {
     const got = [];
     let next = 0, active = 0, finished = false;
@@ -3462,7 +3461,7 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop }) {
         done(got);
       }
     };
-    const end = Date.now() + deadlineMs;
+    let end = Date.now() + deadlineMs;
     if (typeof kino !== "undefined" && typeof kino.sleep === "function") {
       (async () => {
         while (!finished && Date.now() < end) await kino.sleep(Math.min(250, end - Date.now()));
@@ -3476,7 +3475,7 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop }) {
         const src = list12[next++];
         active++;
         run3(src, parsed).then((s) => {
-          if (s && !finished) got.push(s);
+          if (s && !finished && got.push(s) === 1) end = Math.min(end, Date.now() + graceMs);
           active--;
           pump();
         });
@@ -3493,7 +3492,8 @@ async function resolveVod(ref, sources = SOURCES2, opts = {}) {
   let streams = await collectFast(usable.filter((s) => !s.slow), parsed, {
     concurrency: opts.concurrency ?? CONCURRENCY2,
     deadlineMs: opts.deadlineMs ?? DEADLINE_MS2,
-    earlyStop: opts.earlyStop ?? EARLY_STOP
+    earlyStop: opts.earlyStop ?? EARLY_STOP,
+    graceMs: opts.graceMs ?? GRACE_MS
   });
   if (!streams.length) {
     for (const src of usable.filter((s) => s.slow)) {

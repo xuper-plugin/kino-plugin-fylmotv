@@ -20,7 +20,7 @@ const apiUrl = (p) => p.kind === "movie"
 
 async function embedFromLink(link) {
   try {
-    const r = await kino.fetch(SITE + link, { headers: HEADERS, redirect: "manual", timeoutMs: 12000 });
+    const r = await kino.fetch(SITE + link, { headers: HEADERS, redirect: "manual", timeoutMs: 6000 });
     const loc = r.headers && r.headers.location;
     if (!loc) return null;
     const m = /[?&]url=(https?:\/\/[^&]+)/.exec(loc);
@@ -31,7 +31,7 @@ async function embedFromLink(link) {
 async function embeds(p) {
   let res;
   try {
-    res = await kino.fetch(apiUrl(p), { headers: HEADERS, timeoutMs: 12000, maxBytes: 65536 });
+    res = await kino.fetch(apiUrl(p), { headers: HEADERS, timeoutMs: 6000, maxBytes: 65536 });
   } catch { return []; }
   if (!res.ok || res.status === 404) return [];
   let j;
