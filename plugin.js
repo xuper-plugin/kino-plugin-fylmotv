@@ -1530,9 +1530,9 @@ function channelCard(ch, { w } = {}) {
     positioned: { top: 8, left: 8 },
     children: [{ type: "Text", key: k + "-badgeT", style: "caption", bold: true, ...twin3("EN VIVO", "LIVE") }]
   };
-  const face = ch.poster ? [{ type: "Image", key: k + "-logo", url: ch.poster, aspect: "1:1", fit: "contain", alt: ch.title, altEn: ch.title }, badge2] : [{ type: "Column", key: k + "-ph", h: 80, align: "center", justify: "center", padding: 8, children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin3(ch.title, ch.title) }] }, badge2];
+  const face = ch.poster ? [{ type: "Image", key: k + "-logo", url: ch.poster, fit: "contain", positioned: { top: 8, left: 8, right: 8, bottom: 8 }, alt: ch.title, altEn: ch.title }, badge2] : [{ type: "Column", key: k + "-ph", positioned: { top: 0, left: 0, right: 0, bottom: 0 }, align: "center", justify: "center", padding: 8, children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin3(ch.title, ch.title) }] }, badge2];
   return { type: "Column", key: k, gap: 8, ...w ? { w } : { flex: 1 }, onTap: { go: { title: { ref: ch.ref, kind: "live", id: ch.id, title: ch.title } } }, children: [
-    { type: "Stack", key: k + "-box", radius: "medium", background: "surface", children: face },
+    { type: "Stack", key: k + "-box", radius: "medium", background: "surface", h: 120, children: face },
     { type: "Text", key: k + "-name", style: "caption", maxLines: 2, ...twin3(ch.title, ch.title) }
   ] };
 }
