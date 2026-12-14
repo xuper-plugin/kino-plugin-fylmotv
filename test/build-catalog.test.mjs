@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { buildCatalog } from "../scripts/build-catalog.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "fylmo-"));
+const dbPath = join(dir, "live.db");
+const db = new DatabaseSync(dbPath);
+db.exec("CREATE TABLE media(kind TEXT, folded TEXT, name TEXT, country TEXT, category TEXT, rank INT, raw TEXT, media_id TEXT, provider TEXT)");
+const ins = db.prepare("INSERT INTO media VALUES (?,?,?,?,?,?,?,?,?)");
+ins.run("tv", "uno", "Uno", "CO", "Estilo de Vida", 2, '{"logo":"http://x/1.png"}', "t1", "pluto");
+ins.run("tv", "dos", "Dos", "CO", "Estilo de vida ", 1, '{"access":"free"}', "t2", "public8934"); // no logo, duplicate category
+ins.run("tv", "tres", "Tres", "CO", "Cine", 3, '{"logo":"http://x/3.png"}', "t3", "magma"); // excluded
+ins.run("radio", "rad", "Rad", "CO", "Pop", 4, '{"logo":"http://x/r.png"}', "r1", "base");
+ins.run("radio", "rad2", "Rad2", "CO", "Pop", 5, '{}', "r2", "other"); // excluded
+db.close();
+
+test("buildCatalog", async () => {
+  const out = join(dir, "out");
+  const { count } = await buildCatalog(dbPath, out);
+  assert.equal(count, 3);
+  const ix = JSON.parse(readFileSync(join(out, "index-v2.json"), "utf8"));
+  assert.equal(ix.schema, 2);
+  const recs = ix.base.parts.flatMap((p) => JSON.parse(gunzipSync(readFileSync(join(out, p.name)))).upsert.map((u) => u.data));
+  assert.equal(recs.length, 3);
+  const by = Object.fromEntries(recs.map((r) => [r.ref, r]));
+  assert.equal(by["tv:t1"].logo, "http://x/1.png");
+  assert.equal(by["tv:t2"].logo, null);
+  assert.equal(by["radio:r1"].kind, "radio");
+  assert.equal(by["tv:t1"].category, by["tv:t2"].category);
+  assert.deepEqual(recs.map((r) => r.ref), ["tv:t2", "tv:t1", "radio:r1"]); // by rank
+});
