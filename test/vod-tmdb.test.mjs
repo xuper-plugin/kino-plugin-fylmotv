@@ -25,15 +25,29 @@ function install(status = 200) {
 
 test("search maps refs", async () => {
   install();
-  const r = await tmdbSearch("x");
+  const r = await tmdbSearch({ q: "x" });
   assert.deepEqual(r.map((c) => c.ref), ["m:5", "s:7"]);
   assert.equal(r[0].year, 2020);
+  assert.deepEqual(r.map((c) => c.kind), ["movie", "series"]);
+  for (const c of r) assert.match(c.id, /^[A-Za-z0-9._~-]{1,128}$/);
+});
+
+test("search usa query.q (no [object Object])", async () => {
+  install();
+  const seen = [];
+  const f = globalThis.kino.fetch;
+  globalThis.kino.fetch = async (u) => { seen.push(u); return f(u); };
+  await tmdbSearch({ q: "batman" });
+  assert.ok(seen.some((u) => new URL(u).searchParams.get("query") === "batman"), seen.join());
+  assert.deepEqual(await tmdbSearch({ q: "  " }), []);
 });
 
 test("browse and details", async () => {
   install();
   const b = await tmdbBrowse("movies");
   assert.equal(b.items[0].ref, "m:1");
+  assert.equal(b.items[0].kind, "movie");
+  assert.match(b.items[0].id, /^[A-Za-z0-9._~-]{1,128}$/);
   assert.equal(b.next, "2");
   assert.equal((await tmdbDetails("m:5")).imdb_id, "tt1");
 });
@@ -46,7 +60,7 @@ test("episodes", async () => {
 
 test("401 returns empty without throwing", async () => {
   install(401);
-  assert.deepEqual(await tmdbSearch("x"), []);
+  assert.deepEqual(await tmdbSearch({ q: "x" }), []);
   assert.deepEqual(await tmdbBrowse("movies"), { items: [], next: null });
   assert.deepEqual(await tmdbDetails("m:5"), {});
   assert.deepEqual((await tmdbEpisodes("s:123")).episodes, []);

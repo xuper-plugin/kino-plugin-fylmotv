@@ -28,3 +28,10 @@ test("browse:tv:deportes y browse:radio", async () => {
   await browse("browse:radio", null);
   assert.ok(calls.at(-1).q.includes("kindradio"));
 });
+
+test("browse resiliente: catalog.search lanza -> vacio", async () => {
+  const prev = globalThis.kino.catalog.search;
+  globalThis.kino.catalog.search = async () => { throw new Error("boom"); };
+  try { assert.deepEqual(await browse("browse:tv", null), { items: [], next: null }); }
+  finally { globalThis.kino.catalog.search = prev; }
+});

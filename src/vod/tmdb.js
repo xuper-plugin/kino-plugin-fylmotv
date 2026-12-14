@@ -12,17 +12,22 @@ async function get(path, params = "") {
 const img = (p, size) => (p ? IMG + size + p : undefined);
 const year = (d) => (d ? Number(String(d).slice(0, 4)) || undefined : undefined);
 
+export const safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
+
 function card(x, kind) {
   const k = kind || (x.media_type === "tv" ? "s" : "m");
-  return { ref: `${k}:${x.id}`, title: x.title || x.name || "", poster: img(x.poster_path, "w342"), year: year(x.release_date || x.first_air_date) };
+  const ref = `${k}:${x.id}`;
+  return { id: safeId(ref), kind: k === "s" ? "series" : "movie", ref, title: x.title || x.name || "", poster: img(x.poster_path, "w342"), year: year(x.release_date || x.first_air_date) };
 }
 
 const cards = (j, kind) => ((j && j.results) || []).filter((x) => kind || x.media_type === "movie" || x.media_type === "tv").map((x) => card(x, kind));
 
 export async function tmdbSearch(query) {
-  const q = String(query || "").trim();
+  const q = String((query && query.q) || "").trim();
   if (!q) return [];
-  return cards(await get("/search/multi", `&query=${encodeURIComponent(q)}`));
+  const t = query.type;
+  const [path, kind] = t === "movie" ? ["/search/movie", "m"] : t === "series" ? ["/search/tv", "s"] : ["/search/multi"];
+  return cards(await get(path, `&query=${encodeURIComponent(q)}`), kind);
 }
 
 const SECTIONS = { movies: ["/trending/movie/week", "m"], series: ["/trending/tv/week", "s"], popularMovies: ["/movie/popular", "m"], popularSeries: ["/tv/popular", "s"] };

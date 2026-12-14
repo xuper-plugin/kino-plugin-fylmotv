@@ -23,11 +23,13 @@ export async function browse(ref, cursor) {
   if (section === "movies" || section === "series") return await tmdbBrowse(section, cursor);
   const m = /^(tv|radio)(?::([a-z0-9]+))?$/.exec(section || "");
   if (!m) return { items: [], next: null };
-  await ensureCatalog();
-  const offset = Number(cursor) || 0;
-  const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
-  const end = offset + items.length;
-  return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
+  try {
+    await ensureCatalog();
+    const offset = Number(cursor) || 0;
+    const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
+    const end = offset + items.length;
+    return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
+  } catch { return { items: [], next: null }; }
 }
 export async function search(query) { return await tmdbSearch(query); }
 export async function details(ref) { return await tmdbDetails(ref); }
@@ -43,7 +45,7 @@ export async function resolve(ref) {
     if (provider === "public8934") return await resolvePublicIptv(r.id, {});
     return null;
   }
-  if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: { streams: [] }
+  if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: stream único o null
   return null;
 }
 export async function screen() { return menuScreen(); }

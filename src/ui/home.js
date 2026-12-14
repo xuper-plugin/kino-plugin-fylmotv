@@ -1,8 +1,7 @@
 import { ensureCatalog } from "../catalog/load.js";
-import { tmdbBrowse } from "../vod/tmdb.js";
+import { tmdbBrowse, safeId } from "../vod/tmdb.js";
 
 const MAX_ITEMS = 30;
-const safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
 
 const vodItem = (kind) => (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.title, kind, poster: c.poster, year: c.year });
 export const liveItem = (d) => ({ id: safeId(d.ref), ref: d.ref, title: d.name, kind: "live", poster: d.logo || undefined });

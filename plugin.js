@@ -152,15 +152,19 @@ async function get(path, params = "") {
 }
 var img = (p, size) => p ? IMG + size + p : void 0;
 var year = (d) => d ? Number(String(d).slice(0, 4)) || void 0 : void 0;
+var safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
 function card(x, kind) {
   const k = kind || (x.media_type === "tv" ? "s" : "m");
-  return { ref: `${k}:${x.id}`, title: x.title || x.name || "", poster: img(x.poster_path, "w342"), year: year(x.release_date || x.first_air_date) };
+  const ref = `${k}:${x.id}`;
+  return { id: safeId(ref), kind: k === "s" ? "series" : "movie", ref, title: x.title || x.name || "", poster: img(x.poster_path, "w342"), year: year(x.release_date || x.first_air_date) };
 }
 var cards = (j, kind) => (j && j.results || []).filter((x) => kind || x.media_type === "movie" || x.media_type === "tv").map((x) => card(x, kind));
 async function tmdbSearch(query) {
-  const q = String(query || "").trim();
+  const q = String(query && query.q || "").trim();
   if (!q) return [];
-  return cards(await get("/search/multi", `&query=${encodeURIComponent(q)}`));
+  const t = query.type;
+  const [path, kind] = t === "movie" ? ["/search/movie", "m"] : t === "series" ? ["/search/tv", "s"] : ["/search/multi"];
+  return cards(await get(path, `&query=${encodeURIComponent(q)}`), kind);
 }
 var SECTIONS = { movies: ["/trending/movie/week", "m"], series: ["/trending/tv/week", "s"], popularMovies: ["/movie/popular", "m"], popularSeries: ["/tv/popular", "s"] };
 async function tmdbBrowse(section2, cursor) {
@@ -210,7 +214,6 @@ async function tmdbEpisodes(ref) {
 
 // src/ui/home.js
 var MAX_ITEMS = 30;
-var safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
 var vodItem = (kind) => (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.title, kind, poster: c.poster, year: c.year });
 var liveItem = (d) => ({ id: safeId(d.ref), ref: d.ref, title: d.name, kind: "live", poster: d.logo || void 0 });
 async function vodRow(section2, kind, id, title, genre) {
@@ -292,13 +295,13 @@ function normalize(s) {
 }
 async function resolveVod(ref, addons2 = VOD_ADDONS) {
   const r = parseRef2(ref);
-  if (!r || r.kind !== "m" && r.kind !== "e") return { streams: [] };
+  if (!r || r.kind !== "m" && r.kind !== "e") return null;
   let imdb;
   try {
     imdb = (await tmdbDetails(r.kind === "m" ? "m:" + r.id : "s:" + r.id)).imdb_id;
   } catch {
   }
-  if (!imdb) return { streams: [] };
+  if (!imdb) return null;
   const path = r.kind === "m" ? "movie/" + imdb : "series/" + imdb + ":" + r.season + ":" + r.episode;
   const found = await makeStremio({ id: "fylmotv-vod", hosts: addons2 }).streams(path);
   const streams = [];
@@ -319,7 +322,9 @@ async function resolveVod(ref, addons2 = VOD_ADDONS) {
     } catch {
     }
   }
-  return { streams };
+  if (!streams.length) return null;
+  const [best, ...rest] = streams;
+  return rest.length ? { ...best, alternatives: rest } : best;
 }
 
 // src/plugin.js
@@ -338,11 +343,15 @@ async function browse(ref, cursor) {
   if (section2 === "movies" || section2 === "series") return await tmdbBrowse(section2, cursor);
   const m = /^(tv|radio)(?::([a-z0-9]+))?$/.exec(section2 || "");
   if (!m) return { items: [], next: null };
-  await ensureCatalog();
-  const offset = Number(cursor) || 0;
-  const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
-  const end = offset + items.length;
-  return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
+  try {
+    await ensureCatalog();
+    const offset = Number(cursor) || 0;
+    const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
+    const end = offset + items.length;
+    return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
+  } catch {
+    return { items: [], next: null };
+  }
 }
 async function search(query) {
   return await tmdbSearch(query);

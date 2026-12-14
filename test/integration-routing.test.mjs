@@ -28,13 +28,14 @@ test("tv:public8934 -> public iptv (not pluto)", async () => {
   await resolve("tv:public8934:x");
   assert.ok(!u.some((x) => /pluto\.tv/.test(x)));
 });
-test("tv unknown provider -> null, VOD -> streams list", async () => {
+test("tv unknown provider -> null, VOD -> stream unico", async () => {
   mock();
   assert.equal(await resolve("tv:zzz:1"), null);
-  assert.ok(Array.isArray((await resolve("m:123")).streams));
+  const v = await resolve("m:123");
+  assert.ok(v === null || typeof v.url === "string");
 });
 test("search -> TMDB", async () => {
   const u = mock();
-  await search("q");
+  await search({ q: "q" });
   assert.ok(u.some((x) => /themoviedb/.test(x)), u.join());
 });

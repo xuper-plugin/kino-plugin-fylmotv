@@ -18,10 +18,10 @@ function normalize(s) {
 
 export async function resolveVod(ref, addons = VOD_ADDONS) {
   const r = parseRef(ref);
-  if (!r || (r.kind !== "m" && r.kind !== "e")) return { streams: [] };
+  if (!r || (r.kind !== "m" && r.kind !== "e")) return null;
   let imdb;
   try { imdb = (await tmdbDetails(r.kind === "m" ? "m:" + r.id : "s:" + r.id)).imdb_id; } catch { /* no id */ }
-  if (!imdb) return { streams: [] };
+  if (!imdb) return null;
   const path = r.kind === "m" ? "movie/" + imdb : "series/" + imdb + ":" + r.season + ":" + r.episode;
   const found = await makeStremio({ id: "fylmotv-vod", hosts: addons }).streams(path);
   const streams = [];
@@ -41,5 +41,7 @@ export async function resolveVod(ref, addons = VOD_ADDONS) {
       if (first) streams.push(normalize(first));
     } catch { /* provider_missing / timeout / needs_browser / dead: skip this stream */ }
   }
-  return { streams };
+  if (!streams.length) return null;
+  const [best, ...rest] = streams; // shortcut: mejor = primero (orden del addon); ordenar por calidad si hace falta
+  return rest.length ? { ...best, alternatives: rest } : best;
 }
