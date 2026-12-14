@@ -64,7 +64,7 @@ test("navSection: the nav events and nothing else", () => {
 });
 
 test("the menu lists the destinations the owner asked for", () => {
-  assert.deepEqual(SECTIONS.map((s) => s.id), ["home", "kind.m", "kind.s", "cat.1", "cat.2", "cat.3", "cat.4", "cat.5", "explore", "seen", "tv", "radio"]);
+  assert.deepEqual(SECTIONS.map((s) => s.id), ["home", "kind.m", "kind.s", "cat.1", "cat.2", "cat.3", "cat.4", "cat.5", "explore", "seen", "tv", "radio", "4k"]);
 });
 
 for (const device of ["phone", "tv"]) {

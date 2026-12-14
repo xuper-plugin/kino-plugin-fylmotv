@@ -32,8 +32,9 @@ export const SECTIONS = [
   { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
   { id: "tv", label: "TV", labelEn: "TV" },
   { id: "radio", label: "Radio", labelEn: "Radio" },
+  { id: "4k", label: "4K", labelEn: "4K" },
 ];
-const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|cat\.[1-5]|kind\.[ms])$/;
+const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|4k|cat\.[1-5]|kind\.[ms])$/;
 /** The section a "nav.<section>" event names, or null for any other event. */
 export const navSection = (name) => { const m = typeof name === "string" ? NAV_RE.exec(name) : null; return m ? m[1] : null; };
 
