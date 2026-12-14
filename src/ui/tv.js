@@ -1,73 +1,80 @@
-// The TV page: a search box and category chips over the channel rows. Pure views of `state` (tvQuery, tvCat) + an in-memory
-// cache that the events (tvSearch / tvCat.<id> / tvClear) fill, since a screen cannot fetch.
-import { CATEGORIES } from "../catalog/categories.js";
-import { ensureCatalog } from "../catalog/load.js";
-import { liveItem } from "./home.js";
+// The Cine home on the TV: the backdrop of the focused title behind everything, its text and a play button top left, the rows below.
+// With Kino's focusDetails (`caps.focusDetails`) the backdrop, title, line and play button are SLOTS Kino fills from the `focusData`
+// of the focused card, with no call to the plugin; without it they are the first slide's, fixed. It is a pure view of `data`
+// (src/data/home.js loads it by an event) and reuses the phone's rows (src/ui/rows.js) and hero helpers (src/ui/hero.js).
+import { caps } from "./caps.js";
+import { shell, sp } from "./shell.js";
+import { scrimDown, scrimRight } from "./brand.js";
+import { heroSlides, lineOf } from "./hero.js";
+import { homeRows } from "./rows.js";
+import { homeView, sectionRoot, importingRows } from "./home.js";
 
-export const TV_SEARCH = "tvSearch";
-export const TV_CLEAR = "tvClear";
-export const TV_CAT = "tvCat.";
-const LIMIT = 100;
-const TV_CATS = CATEGORIES.filter((c) => /^tv-[a-z0-9]+$/.test(c.id)).map((c) => ({ id: c.id, title: c.title.replace(/^TV · /, "") }));
-let cache = { key: "", items: [] };
+export const INFO_H = 240; // dp: the top left block (clear of the nav, the title, its line, the button)
+const NAV_CLEAR = 64; // dp under the screen's top: the nav's row
+const POSTER_H = 160; // the Top 10's posters (its numbers are three quarters of that)
+const FILL = { top: 0, left: 0, right: 0, bottom: 0 };
 
-const words = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const keyOf = (state) => (state && state.tvQuery ? "q:" + state.tvQuery : state && state.tvCat ? "c:" + state.tvCat : "");
-/** Forgets the loaded channels (tests start clean). */
-export const clearTv = () => { cache = { key: "", items: [] }; };
 
-/** The catalog query of a name search (the title words match; kind restricts it to TV) or of a category. */
-export const tvQuery = (state) => state.tvQuery ? `kindtvz ${words(state.tvQuery).join(" ")}` : `kindtvz cat${String(state.tvCat).slice(3)}z`;
-
-/** Loads the channels of the search / category in `state` into the cache (an empty list when it fails). */
-export async function loadTv(state) {
-  const key = keyOf(state);
-  let items = [];
-  if (key && (state.tvCat || words(state.tvQuery).length)) {
-    try {
-      await ensureCatalog();
-      const r = await kino.catalog.search({ q: tvQuery(state), limit: LIMIT, offset: 0, order: "title" });
-      items = r.items.filter((i) => i.data && /^tv:/.test(i.data.ref)).map((i) => liveItem(i.data));
-    } catch { items = []; }
-  }
-  cache = { key, items };
+/**
+ * What Kino shows when [card] has the focus: its backdrop, title, line (type, year, genre, languages) and what its play button
+ * opens: the card's own ref, kind and id (a series' own `s:<id>`: its page offers to go on from the history).
+ */
+export function focusDataOf(data, card, withLogo = false) {
+  const l = lineOf(data, card);
+  return {
+    ...(card.backdrop ? { backdrop: card.backdrop } : {}),
+    title: card.title, titleEn: card.title,
+    subtitle: [l.sub, l.langs].filter(Boolean).join(" · "), subtitleEn: [l.subEn, l.langsEn].filter(Boolean).join(" · "),
+    ref: card.ref, kind: card.kind, id: card.id,
+    ...(withLogo && data && data.logo && data.logo[card.id] ? { logo: data.logo[card.id] } : {}), // the title's logo (caps focusLogo)
+  };
 }
 
-/** The state an event sets: [name] is tvSearch (`value` = the text), tvClear or tvCat.<id>; null when it is not ours. */
-export function tvState(name, value) {
-  if (name === TV_CLEAR) return { tvQuery: "", tvCat: "" };
-  if (name === TV_SEARCH) { const q = String(value ?? "").trim(); return { tvQuery: q, tvCat: "" }; }
-  const m = name.startsWith(TV_CAT) && TV_CATS.find((c) => c.id === name.slice(TV_CAT.length));
-  return m ? { tvQuery: "", tvCat: m.id } : null;
-}
+/** The TV's home (or section) screen for [ctx] from [data]; without data it is the loading view of the phone's home. */
+export function tvHomeView(ctx, data, { section = "home", kind } = {}) {
+  if (!data) return homeView(ctx, data, { section, kind });
+  const c = caps(ctx);
+  const fd = c.focusDetails;
+  const side = sp(48 + c.insets.left);
+  const slides = heroSlides(data, kind);
 
-/** The search field and the chips ("Todas" + each TV category), the current one filled with the accent. */
-export function tvControls(state) {
-  const cur = (state && state.tvCat) || "";
-  const chip = (id, es, en) => ({ type: "Row", key: "tvChip-" + (id || "all"), padding: { x: 16, y: 8 }, radius: "full", background: id === cur && !(state && state.tvQuery) ? "primary" : "surface",
-    onTap: id ? TV_CAT + id : TV_CLEAR, children: [{ type: "Text", key: "tvChipT-" + (id || "all"), style: "caption", bold: id === cur, text: es, textEn: en }] });
-  return [
-    { type: "TextField", key: "tvSearch", kind: "search", maxLines: 1, value: (state && state.tvQuery) || "", hintText: "Buscar canales", hintTextEn: "Search channels",
-      onSubmitted: TV_SEARCH, trailingIcon: "close", trailingLabel: "Limpiar", trailingLabelEn: "Clear", onTrailingTap: TV_CLEAR },
-    { type: "SingleChildScrollView", key: "tvChips", direction: "horizontal", children: [
-      { type: "Row", key: "tvChipsRow", gap: 8, children: [chip("", "Todas", "All"), ...TV_CATS.map((c) => chip(c.id, c.title, c.title))] }] },
+  let first = null; // the first card that took part: what Kino shows before anything has the focus
+  let firstBackdrop = ""; // the first backdrop of any card: the slot's picture when the first card has none
+  const fl = fd && c.focusLogo;
+  let firstLogo = "";
+  const focus = (card) => { const f = focusDataOf(data, card, fl); if (!first) first = { card, f }; if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop; if (!firstLogo && f.logo) firstLogo = f.logo; return f; };
+  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, ...(fd ? { focus } : {}) });
+
+  // what the slots hold at first (Kino reads the first focusData itself; the same here keeps the screen right until it does)
+  const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card }
+    : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" · "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" · "), backdrop: slides[0].backdrop, slide: slides[0] }
+      : null;
+  const slot = (name) => (fd ? { focusSlot: name } : {});
+
+  // with the slots the backdrop is always there (Kino swaps its picture on focus, and a card with none keeps the last): the first
+  // picture of any card or slide, none only when nothing has one
+  const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";
+  const back = [
+    ...(lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL, ...slot("backdrop") }] : []),
+    { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL },
+    { type: "Image", key: "tvScrimDown", url: scrimDown(), fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } },
   ];
-}
 
-/** The channels of the current search / category; null when the default rows apply. */
-export function tvContent(state) {
-  const key = keyOf(state);
-  if (!key) return null;
-  if (cache.key !== key) return [{ type: "Text", key: "tvLoading", style: "p", color: "muted", text: "Cargando…", textEn: "Loading…" }];
-  if (!cache.items.length) {
-    const q = state.tvQuery;
-    return [{ type: "Text", key: "tvNone", style: "p", color: "muted", text: q ? `Sin canales para «${q}»` : "Sin canales en esta categoría", textEn: q ? `No channels for “${q}”` : "No channels in this category" }];
-  }
-  const cat = TV_CATS.find((c) => c.id === state.tvCat);
-  const title = state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "";
-  const titleEn = state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "";
-  return [
-    { type: "Text", key: "tvResultsT", style: "h5", bold: true, text: title, textEn: titleEn },
-    { type: "titleGrid", key: "tvResults", columns: { compact: 3, medium: 5, expanded: 6 }, items: cache.items },
-  ];
+  // no "Ver ahora" in the head (it drew squashed on the Kalley): a card opens its title
+  const info = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: side, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: INFO_H }, children: [
+    { type: "Spacer", key: "tvHeadTop", h: NAV_CLEAR },
+    ...(lead ? [{ type: "Column", key: "tvHeadText", w: 560, gap: 8, children: [
+      // the title's logo where no slot drives the title (Kino's title slot is text only)
+      // with focusLogo: a logo slot (Kino shows it and hides the title text while the focused title has one); the picture at first is the
+      // first card's logo, else the first any card has
+      ...(fl && (first && first.f.logo || firstLogo) ? [{ type: "Image", key: "tvLogoSlot", url: (first && first.f.logo) || firstLogo, fit: "contain", w: 320, h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title, focusSlot: "logo" }] : []),
+      !fd && lead.slide && lead.slide.logo ? { type: "Image", key: "tvLogo", url: lead.slide.logo, aspect: "3:1", fit: "contain", h: 120, alignSelf: "start", alt: lead.title, altEn: lead.title }
+        : { type: "Text", key: "tvTitle", style: "h1", bold: true, maxLines: 1, text: lead.title, textEn: lead.title, ...slot("title") },
+      { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: lead.sub, textEn: lead.subEn, ...slot("subtitle") },
+    ] }] : []),
+  ] };
+  // the rows scroll under the head, which stays: one row at a time at the bottom, as the mockup
+  const list = { type: "SingleChildScrollView", key: "tvRows", gap: 24, padding: { top: 0, bottom: 24, start: side, end: sp(16 + c.insets.right) },
+    positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 }, children: [...importingRows(ctx && ctx.state), ...rows] };
+  return shell(ctx, { section, body: [info, list], back, root: sectionRoot(ctx && ctx.state, section), inset: false });
 }

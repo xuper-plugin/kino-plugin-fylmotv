@@ -1,18 +1,17 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "0.3.2",
+  "version": "1.0.0",
+  "telemetry": true,
   "apiVersion": 35,
   "entry": "plugin.js",
   "icon": "icon.png",
-  "description": "Películas, series, TV en vivo y radio en un solo plugin. En preparación.",
+  "description": "Películas y series de muchas fuentes en un solo catálogo que se actualiza solo. En preparación.",
   "author": "xuper-plugin",
-  "discoverable": false,
+  "discoverable": true,
   "categories": [
     "movies",
-    "series",
-    "live",
-    "radio"
+    "series"
   ],
   "color": "#10bd8e",
   "capabilities": [
@@ -23,44 +22,19 @@
     "episodes",
     "screen",
     "catalog",
-    "channels"
+    "storageLarge",
+    "byteSource",
+    "homeWidget"
   ],
   "catalogLarge": true,
-  "browser": true,
   "hosts": [
-    "cinejoy.pk",
-    "subs.wing.st",
-    "frembed.uno",
-    "embed.filmu.in",
-    "api.eclq-404.workers.dev",
-    "vidly.pro",
-    "watched.cx",
-    "new4.moviesdrive.beer",
-    "dexter.pw",
-    "mapple.fun",
-    "nxsha.space",
-    "cdn.vidspark.to",
-    "pressplayx.to",
-    "ridomovie.to",
-    "ridomovies.su",
-    "closeload.top",
-    "4khdhub.one",
-    "image.tmdb.org",
-    "opml.radiotime.com",
-    "cdn-profiles.tunein.com",
-    "boot.pluto.tv",
-    "*.pluto.tv",
-    "ip-tv.hatip.dev",
-    "torrentio.strem.fun",
-    "torrentsdb.com",
-    "cfd-v4-service-channel-stitcher-use1-1.prd.pluto.tv",
     "github.com",
     "release-assets.githubusercontent.com",
-    "objects.githubusercontent.com"
+    "objects.githubusercontent.com",
+    "image.tmdb.org"
   ],
-  "fetchHosts": "any",
   "streamHosts": "any",
-  "liveStreamHosts": "any",
+  "fetchHosts": "any",
   "section": {
     "label": "FYLMOTV",
     "labelEn": "FYLMOTV"
@@ -72,15 +46,74 @@
     "surface": "#1b1e22",
     "highlight": "#078948"
   },
+  "screen": {
+    "label": "FYLMOTV",
+    "labelEn": "FYLMOTV",
+    "icon": "movie",
+    "menuOpens": "screen",
+    "opensFrom": [
+      "menu",
+      "settings"
+    ],
+    "settingsButton": {
+      "label": "Abrir plugin",
+      "labelEn": "Open plugin"
+    },
+    "settingsIn": "both"
+  },
+  "setup": {
+    "route": "setup",
+    "inputs": {
+      "audio": {
+        "type": "select",
+        "options": [
+          "L",
+          "E",
+          "S"
+        ]
+      }
+    }
+  },
+  "settings": [
+    {
+      "key": "audio",
+      "type": "select",
+      "label": "Idioma preferido",
+      "labelEn": "Preferred language",
+      "default": "L",
+      "options": [
+        {
+          "value": "L",
+          "label": "Latino",
+          "labelEn": "Latin American Spanish"
+        },
+        {
+          "value": "E",
+          "label": "Castellano",
+          "labelEn": "Spanish (Spain)"
+        },
+        {
+          "value": "S",
+          "label": "Subtitulado",
+          "labelEn": "Subtitled"
+        }
+      ],
+      "hint": "Esa copia va primera; las demás quedan en el menú Servidor.",
+      "hintEn": "That copy plays first; the rest stay in the Server menu."
+    },
+    {
+      "key": "indexStatus",
+      "type": "status",
+      "label": "Índice",
+      "labelEn": "Index"
+    }
+  ],
   "recommends": [
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
   "bundles": [
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
-  "bundleVersions": {
-    "xuper-plugin/kino-plugin-kino-resolver": "0.0.46"
-  },
   "consumes": {
     "resolver": {
       "repo": "xuper-plugin/kino-plugin-kino-resolver",
@@ -91,18 +124,15 @@
       ]
     }
   },
-  "screen": {
-    "label": "FYLMOTV",
-    "labelEn": "FYLMOTV",
-    "icon": "movie",
-    "menuOpens": "screen",
-    "opensFrom": [
-      "menu",
-      "settings"
-    ]
+  "secrets": {
+    "catalogKey": {
+      "seal": "kino-sealed:v1:aLzO__k9lZJvyVc0ZjXLz6FekCq4dw3DHUIfuxsjgwbUh8qodK_OSXHCDK_cl18awvgia7zqSV8Dj4W2v5P2PyLeH_5NzfG4x4Z-GYMkp1Y-uooHYsLKCfSAmYdr1YbI7Jr62j7v3dYqe9tAcitVP__i2jGtvuFL-6EaYQ",
+      "use": "cipher-key",
+      "encoding": "hex"
+    }
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "0d4334e29219968db8b99a004e30b19ea16359c98c3e21d40609d7d36e919132df5e7da7f2e5b3d66e14d30faf8beeb0d67d2418fd5b07c6e2f1ee54f5175307"
+    "value": "4b71a33bae5a41c245e0cbd6b40b05794d14f56216de35be7594a31b91eab998528b823e769b00e58f60c6cdf76a2609d6ce6e720e533a65163c82ead3f51d05"
   }
 }
