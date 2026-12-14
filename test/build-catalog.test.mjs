@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { buildCatalog, slug } from "../scripts/build-catalog.mjs";
+import { buildCatalog, slug, refOf } from "../scripts/build-catalog.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "fylmo-"));
 const dbPath = join(dir, "live.db");
@@ -27,19 +27,31 @@ test("buildCatalog", async () => {
   assert.equal(ix.schema, 2);
   const ups = ix.base.parts.flatMap((p) => JSON.parse(gunzipSync(readFileSync(join(out, p.name)))).upsert);
   const recs = ups.map((u) => u.data);
-  assert.deepEqual(ups.map((u) => u.title), ["Dos kindtv catestilodevida", "Uno kindtv catestilodevida", "Rad kindradio catpop"]);
+  assert.deepEqual(ups.map((u) => u.title), ["Dos kindtvz catestilodevidaz", "Uno kindtvz catestilodevidaz", "Rad kindradioz catpopz"]);
   assert.deepEqual(ups.map((u) => u.sort), [1, 2, 4]);
   assert.equal(recs[0].name, "Dos");
   assert.equal(recs.length, 3);
   const by = Object.fromEntries(recs.map((r) => [r.ref, r]));
   assert.equal(by["tv:t1"].logo, "http://x/1.png");
-  assert.equal(by["tv:t2"].logo, null);
+  assert.equal(by["tv:public8934:t2"].logo, null);
   assert.equal(by["radio:r1"].provider, "base");
-  assert.equal(by["tv:t1"].category, by["tv:t2"].category);
-  assert.deepEqual(recs.map((r) => r.ref), ["tv:t2", "tv:t1", "radio:r1"]); // by rank
+  assert.equal(by["tv:t1"].category, by["tv:public8934:t2"].category);
+  assert.deepEqual(recs.map((r) => r.ref), ["tv:public8934:t2", "tv:t1", "radio:r1"]); // by rank
 });
 test("slug normaliza acentos, espacios y símbolos", () => {
   assert.equal(slug("TV en vivo"), "tvenvivo");
   assert.equal(slug("Hip-Hop y R&B"), "hiphopyrb");
   assert.equal(slug("Niños y Música"), "ninosymusica");
+});
+test("categorías reales por kind", async () => {
+  const { categories } = await buildCatalog(dbPath, join(dir, "out2"));
+  assert.deepEqual(categories, [{ id: "tv:estilodevida", title: "TV · Estilo de vida" }, { id: "radio:pop", title: "Radio · Pop" }]);
+});
+test("refOf public8934 sin prefijo public-", () => {
+  const row = (media_id, raw = "{}") => ({ kind: "tv", provider: "public8934", media_id, raw });
+  assert.equal(refOf(row("public8934:public-AndTV.in")), "tv:public8934:AndTV.in");
+  assert.equal(refOf(row("public114:AcentoTV.do", '{"public_catalog_id":"AcentoTV.do"}')), "tv:public8934:AcentoTV.do");
+  assert.equal(refOf(row("public-m3u:x")), "tv:public8934:m3u:x");
+  assert.equal(refOf(row("iCarly.us")), "tv:public8934:iCarly.us");
+  assert.equal(refOf({ kind: "tv", provider: "pluto", media_id: "pluto:abc", raw: "{}" }), "tv:pluto:abc");
 });

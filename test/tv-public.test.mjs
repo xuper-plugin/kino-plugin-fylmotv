@@ -32,8 +32,8 @@ test("404 / sin streams → null", async () => {
   assert.equal(await resolvePublicIptv("public8934:z", {}), null);
 });
 
-test("cae al 2º host si el 1º falla", async () => {
-  const calls = mock((u) => u.includes("hatip") ? new Error("net") : { status: 200, body: { streams: [{ url: "https://f/s.m3u8" }] } });
-  assert.equal((await resolvePublicIptv("public8934:q", { public_catalog_id: "q" })).url, "https://f/s.m3u8");
-  assert.equal(calls[1], "https://fayatv.stravo.site/d/stream/tv/q.json");
+test("quita un public- inicial y no usa el host muerto", async () => {
+  const calls = mock(() => ({ status: 404 }));
+  assert.equal(await resolvePublicIptv("public8934:public-AndTV.in", {}), null);
+  assert.deepEqual(calls, ["https://ip-tv.hatip.dev/stream/tv/AndTV.in.json"]);
 });
