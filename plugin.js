@@ -973,18 +973,18 @@ function nativeProgress(ix, o) {
 async function nativeStep(ix, o) {
   const parts = ix.base.parts;
   for (; ; ) {
-    const base = sGet(K.importBase) != null;
+    const base2 = sGet(K.importBase) != null;
     const p = int(sGet(K.importPart));
-    const file = base ? parts[p] : pending(ix)[0];
+    const file = base2 ? parts[p] : pending(ix)[0];
     if (!file) {
-      if (base) finishBase(ix);
+      if (base2) finishBase(ix);
       return chunksStatus(ix);
     }
     o.phase = void 0;
     const summary = await nativeRun(file, o);
     if (summary == null) return nativeProgress(ix, o);
-    applySummary(summary, !base);
-    if (base) {
+    applySummary(summary, !base2);
+    if (base2) {
       sSet(K.importPart, p + 1);
       if (p + 1 >= parts.length) finishBase(ix);
     } else {
@@ -1028,14 +1028,14 @@ async function buildTitles(slice, metaById, serversOf2) {
   }
   const blocks = await getAll(blockIds);
   const pages = new Map((await getAll(pageIds)).map((r) => [r.id, r.data && r.data.e]));
-  const res = applyServers(blocks, { servers: slice.flatMap((id) => serversOf2.get(id) || []) }, kinds);
+  const res2 = applyServers(blocks, { servers: slice.flatMap((id) => serversOf2.get(id) || []) }, kinds);
   const writes = /* @__PURE__ */ new Map(), removes = /* @__PURE__ */ new Map();
-  for (const r of res.write) {
+  for (const r of res2.write) {
     const i = titleOfId(r.id);
     if (!writes.has(i)) writes.set(i, []);
     writes.get(i).push(r);
   }
-  for (const rid of res.remove) {
+  for (const rid of res2.remove) {
     const i = titleOfId(rid);
     if (!removes.has(i)) removes.set(i, []);
     removes.get(i).push(rid);
@@ -1049,8 +1049,8 @@ async function buildTitles(slice, metaById, serversOf2) {
       continue;
     }
     const series = kinds[id] === "s";
-    const touched = Object.prototype.hasOwnProperty.call(res.counts, id);
-    const count = touched ? res.counts[id] : od ? int(series ? od.eb : od.vb) : 0;
+    const touched = Object.prototype.hasOwnProperty.call(res2.counts, id);
+    const count = touched ? res2.counts[id] : od ? int(series ? od.eb : od.vb) : 0;
     const pagesBefore = od ? int(od.n) : 0;
     const remove = [...removes.get(id) || []];
     if (!count) {
@@ -1061,11 +1061,11 @@ async function buildTitles(slice, metaById, serversOf2) {
       out.push({ id, records: [], remove, kind: null });
       continue;
     }
-    const keys = series ? touched ? res.keys[id] || [] : storedKeys(od, id, pages) : [];
+    const keys = series ? touched ? res2.keys[id] || [] : storedKeys(od, id, pages) : [];
     const t2 = titleRecord({ ...meta, i: id, k: series ? "s" : "m" }, series ? { eb: count, keys, pages: pagesBefore } : { vb: count, pages: pagesBefore });
     out.push({ id, records: [...writes.get(id) || [], ...t2.records], remove: [...remove, ...t2.remove], kind: series ? "s" : "m", g: meta.g, ok: meta.ok, y: meta.y, l: meta.l });
   }
-  return { out, dropped: res.dropped, skipped: res.skipped };
+  return { out, dropped: res2.dropped, skipped: res2.skipped };
 }
 function unhide(ids) {
   if (!ids.length) return;
@@ -1289,9 +1289,10 @@ var SECTIONS = [
   { id: "explore", label: "Explorar", labelEn: "Explore" },
   { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
   { id: "tv", label: "TV", labelEn: "TV" },
-  { id: "radio", label: "Radio", labelEn: "Radio" }
+  { id: "radio", label: "Radio", labelEn: "Radio" },
+  { id: "4k", label: "Contenido 4K", labelEn: "4K Content" }
 ];
-var NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|cat\.[1-5]|kind\.[ms])$/;
+var NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|4k|cat\.[1-5]|kind\.[ms])$/;
 var navSection = (name) => {
   const m = typeof name === "string" ? NAV_RE.exec(name) : null;
   return m ? m[1] : null;
@@ -1370,7 +1371,7 @@ function tvNav(section2, SEARCH) {
     iconButton("nav-refresh", "refresh", "Recargar", "Reload", "refreshCatalog")
   ] };
 }
-function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back = [], leading } = {}) {
+function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back: back2 = [], leading } = {}) {
   const c = caps(ctx);
   const SEARCH = searchGo(c);
   const tv = ctx && ctx.device === "tv";
@@ -1386,7 +1387,7 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
     ] }] : nodes;
     const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
-    return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
+    return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back2, ...topScrim, ...content, ...floating] } };
   }
   if (tv) {
     return { type: "Scaffold", ...root, body: { type: "Column", key: "cine", children: [tvNav(section2, SEARCH), { type: "Column", key: "cineContent", flex: 1, children: nodes }] } };
@@ -1999,15 +2000,15 @@ function partUrl(d, i) {
   return s.base + noPad(toB64(Uint8Array.from(inner, (c) => c.charCodeAt(0))));
 }
 async function partRange(d, i, a, b) {
-  const base = i * d.partSize;
-  let res;
+  const base2 = i * d.partSize;
+  let res2;
   try {
-    res = await kino.fetch(partUrl(d, i), { headers: { ...d.headers, Range: `bytes=${a - base}-${b - base - 1}` }, timeoutMs: READ_TIMEOUT_MS });
+    res2 = await kino.fetch(partUrl(d, i), { headers: { ...d.headers, Range: `bytes=${a - base2}-${b - base2 - 1}` }, timeoutMs: READ_TIMEOUT_MS });
   } catch {
     throw kino.error("unavailable", "part " + i + " not reachable");
   }
-  if (!res || !res.ok) throw kino.error("unavailable", "part " + i + " answered " + (res && res.status));
-  return res.base64();
+  if (!res2 || !res2.ok) throw kino.error("unavailable", "part " + i + " answered " + (res2 && res2.status));
+  return res2.base64();
 }
 async function fileRange(d, a, b) {
   const P = d.partSize;
@@ -2392,20 +2393,20 @@ function recentOf(keys, tabs) {
   const byKey = /* @__PURE__ */ new Map();
   for (const data of tabs) {
     for (const rail2 of data.rails) {
-      for (const card3 of rail2.items) {
-        const ks = [card3.ref];
-        if (card3.ids && card3.ids.tmdb) ks.push(`t:${card3.ids.tmdb}`);
-        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card3);
+      for (const card4 of rail2.items) {
+        const ks = [card4.ref];
+        if (card4.ids && card4.ids.tmdb) ks.push(`t:${card4.ids.tmdb}`);
+        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card4);
       }
     }
   }
   const out = [];
   const used = /* @__PURE__ */ new Set();
   for (const key of keys) {
-    const card3 = byKey.get(key);
-    if (card3 && !used.has(card3.id)) {
-      used.add(card3.id);
-      out.push(card3);
+    const card4 = byKey.get(key);
+    if (card4 && !used.has(card4.id)) {
+      used.add(card4.id);
+      out.push(card4);
     }
   }
   return out;
@@ -2839,7 +2840,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
     } catch (_) {
     }
   };
-  const get = (k) => {
+  const get2 = (k) => {
     try {
       return kino2.storage.get(k);
     } catch (_) {
@@ -2854,7 +2855,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   };
   function readSnap(tab) {
     try {
-      const o = JSON.parse(get(SNAP_PREFIX + tab) || "null");
+      const o = JSON.parse(get2(SNAP_PREFIX + tab) || "null");
       return o && Date.now() - o.at < SNAP_TTL_MS && o.data && Array.isArray(o.data.rails) ? o.data : null;
     } catch (_) {
       return null;
@@ -2874,14 +2875,14 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   function homeSeed(tab) {
     if (!homeKey || tab !== TAB_IDS[0]) return null;
     try {
-      const o = JSON.parse(get(homeKey) || "null");
+      const o = JSON.parse(get2(homeKey) || "null");
       return o && Array.isArray(o.rows) && o.rows.length ? tabOf({ rows: o.rows }) : null;
     } catch (_) {
       return null;
     }
   }
   const stored2 = () => {
-    const t2 = get(TAB_KEY);
+    const t2 = get2(TAB_KEY);
     return TAB_IDS.includes(t2) ? t2 : null;
   };
   function dataOf(tab) {
@@ -2895,7 +2896,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   }
   const readKeys = () => {
     try {
-      const a = JSON.parse(get(RECENT_KEY) || "[]");
+      const a = JSON.parse(get2(RECENT_KEY) || "[]");
       return Array.isArray(a) ? a.filter((k) => typeof k === "string") : [];
     } catch (_) {
       return [];
@@ -2971,7 +2972,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   }
   function cutShort() {
     try {
-      const o = JSON.parse(get(INFLIGHT_KEY) || "null");
+      const o = JSON.parse(get2(INFLIGHT_KEY) || "null");
       if (!o || typeof o.tab !== "string") return null;
       if (Date.now() - Number(o.at) < INFLIGHT_STALE_MS) return null;
       kino2.storage.remove(INFLIGHT_KEY);
@@ -3147,18 +3148,18 @@ var INFO_H = 240;
 var NAV_CLEAR = 64;
 var POSTER_H = 160;
 var FILL2 = { top: 0, left: 0, right: 0, bottom: 0 };
-function focusDataOf(data, card3, withLogo = false) {
-  const l = lineOf(data, card3);
+function focusDataOf(data, card4, withLogo = false) {
+  const l = lineOf(data, card4);
   return {
-    ...card3.backdrop ? { backdrop: card3.backdrop } : {},
-    title: card3.title,
-    titleEn: card3.title,
+    ...card4.backdrop ? { backdrop: card4.backdrop } : {},
+    title: card4.title,
+    titleEn: card4.title,
     subtitle: [l.sub, l.langs].filter(Boolean).join(" \xB7 "),
     subtitleEn: [l.subEn, l.langsEn].filter(Boolean).join(" \xB7 "),
-    ref: card3.ref,
-    kind: card3.kind,
-    id: card3.id,
-    ...withLogo && data && data.logo && data.logo[card3.id] ? { logo: data.logo[card3.id] } : {}
+    ref: card4.ref,
+    kind: card4.kind,
+    id: card4.id,
+    ...withLogo && data && data.logo && data.logo[card4.id] ? { logo: data.logo[card4.id] } : {}
     // the title's logo (caps focusLogo)
   };
 }
@@ -3172,9 +3173,9 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
   let firstBackdrop = "";
   const fl = fd && c.focusLogo;
   let firstLogo = "";
-  const focus = (card3) => {
-    const f = focusDataOf(data, card3, fl);
-    if (!first) first = { card: card3, f };
+  const focus = (card4) => {
+    const f = focusDataOf(data, card4, fl);
+    if (!first) first = { card: card4, f };
     if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop;
     if (!firstLogo && f.logo) firstLogo = f.logo;
     return f;
@@ -3183,7 +3184,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
   const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card } : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" \xB7 "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" \xB7 "), backdrop: slides[0].backdrop, slide: slides[0] } : null;
   const slot = (name) => fd ? { focusSlot: name } : {};
   const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";
-  const back = [
+  const back2 = [
     ...lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL2, ...slot("backdrop") }] : [],
     { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL2 },
     { type: "Image", key: "tvScrimDown", url: scrimDown(), fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } }
@@ -3207,7 +3208,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
     positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 },
     children: [...importingRows(ctx && ctx.state), ...rows]
   };
-  return shell(ctx, { section: section2, body: [info2, list], back, root: sectionRoot(ctx && ctx.state, section2), inset: false });
+  return shell(ctx, { section: section2, body: [info2, list], back: back2, root: sectionRoot(ctx && ctx.state, section2), inset: false });
 }
 
 // src/ui/section.js
@@ -3304,8 +3305,8 @@ function liveView(ctx, section2) {
   const short = (t2) => String(t2).replace(/^(TV|Radio) · /, "");
   const cats = liveCats(kind).map((k) => chip(k.id, short(k.title), short(k.title)));
   const items = liveList(kind, { cat: cur, query: q });
-  const msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin7(es, en) }];
-  const content = !loaded ? state.liveFailed ? msg("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : [channelGrid(items, tv ? 6 : 3)];
+  const msg2 = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin7(es, en) }];
+  const content = !loaded ? state.liveFailed ? msg2("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg2("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg2("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : [channelGrid(items, tv ? 6 : 3)];
   const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...tv ? [] : [navChips(section2)],
     {
@@ -3328,19 +3329,193 @@ function liveView(ctx, section2) {
   return shell(ctx, { section: section2, body, root: loaded || state.liveFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: LIVE_TICK } } });
 }
 
+// src/fourk/page.js
+var FOURK_TICK = "fourkTick";
+var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var slug3 = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, "_").slice(-80);
+var msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin8(es, en) }];
+var back = { type: "Button", key: "fourkBackBtn", ...twin8("Volver", "Back", "label"), onPressed: "fourkBack" };
+function card3(it) {
+  const k = "fourk-" + slug3(it.url);
+  return { type: "Column", key: k, gap: 4, flex: 1, onTap: { event: "fourkOpen", arg: it.url }, children: [
+    it.poster ? { type: "Image", key: k + "-img", url: it.poster, fit: "cover", aspect: 0.67, alt: it.title, altEn: it.title } : { type: "Spacer", key: k + "-img", h: 160 },
+    { type: "Text", key: k + "-t", style: "caption", maxLines: 2, ...twin8(it.title, it.title) },
+    ...it.year ? [{ type: "Text", key: k + "-y", style: "caption", color: "muted", ...twin8(String(it.year), String(it.year)) }] : []
+  ] };
+}
+function detail(d, failed) {
+  if (failed || !d) return [...msg("fourkDetailErr", "No pudimos abrir este t\xEDtulo.", "We could not open this title."), back];
+  const buttons = (d.items || []).map((it, i) => ({
+    type: "Button",
+    key: "fourkPlay-" + i,
+    ...twin8(it.label, it.label, "label"),
+    onPressed: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } }
+  }));
+  return [
+    ...d.poster ? [{ type: "Image", key: "fourkDetailImg", url: d.poster, fit: "contain", h: 240, alt: d.title, altEn: d.title }] : [],
+    { type: "Text", key: "fourkDetailT", style: "h5", bold: true, ...twin8(d.title, d.title) },
+    ...buttons,
+    back
+  ];
+}
+function fourkView(ctx) {
+  const state = ctx && ctx.state || {};
+  const tv = ctx && ctx.device === "tv";
+  const c = caps(ctx);
+  const q = state.fourkQuery || "";
+  const open = !!(state.fourkDetail || state.fourkDetailFailed);
+  const items = state.fourkItems;
+  const loaded = Array.isArray(items);
+  const list = !loaded ? state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg("fourkNone", "Sin resultados.", "No results.") : [{ type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, flex: 1, children: items.map(card3) }];
+  const content = open ? detail(state.fourkDetail, state.fourkDetailFailed) : [
+    {
+      type: "TextField",
+      key: "fourkSearch",
+      kind: "search",
+      maxLines: 1,
+      value: q,
+      ...twin8("Buscar en 4K", "Search 4K", "hintText"),
+      onSubmitted: "fourkSearch",
+      trailingIcon: "close",
+      ...twin8("Limpiar", "Clear", "trailingLabel"),
+      onTrailingTap: "fourkClear"
+    },
+    ...list
+  ];
+  const body = { type: "Column", key: "fourkPage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
+    ...tv || open ? [] : [navChips("4k")],
+    ...content
+  ] };
+  const root = open ? { onBack: "fourkBack" } : loaded || state.fourkFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: FOURK_TICK } };
+  return shell(ctx, { section: "4k", body, root });
+}
+
+// src/fourk/scraper.js
+var DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json";
+var FALLBACK = "https://4khdhub.one";
+var HUBCLOUD = /(^|\/\/|\.)hubcloud\.[a-z]+\/drive\/[A-Za-z0-9_-]+/;
+var UA = { "User-Agent": "Mozilla/5.0" };
+var MAX2 = 40;
+var dom = null;
+var decode = (s) => String(s || "").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+var strip = (s) => decode(String(s || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+async function get(url) {
+  const r = await kino.fetch(url, { headers: UA, timeoutMs: 8e3 });
+  if (!r || !r.ok) throw new Error("4k http " + (r && r.status));
+  return String(await r.text());
+}
+async function base() {
+  if (dom && Date.now() - dom.at < 36e5) return dom.base;
+  let b = FALLBACK;
+  try {
+    const r = await kino.fetch(DOMAINS_URL, { timeoutMs: 8e3 });
+    const v = r && r.ok ? String((await r.json())["4khdhub"] || "") : "";
+    if (/^https?:\/\/[^/\s]+/.test(v)) b = v.replace(/\/+$/, "");
+  } catch {
+  }
+  dom = { base: b, at: Date.now() };
+  return b;
+}
+var kindOf = (u) => /-series-\d+\/?$/.test(u) ? "s" : "m";
+async function fourkList(query) {
+  const b = await base();
+  const q = String(query || "").trim();
+  const html = await get(q ? `${b}/?s=${encodeURIComponent(q)}` : `${b}/`);
+  const items = [];
+  for (const [, href, chunk] of html.matchAll(/<a href="([^"]+)" class="movie-card"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const title = /movie-card-title">([^<]*)</.exec(chunk)?.[1];
+    if (!title) continue;
+    const year = +(/movie-card-meta">\s*(\d{4})/.exec(chunk)?.[1] || 0) || null;
+    items.push({
+      id: href.replace(/^\/|\/$/g, ""),
+      title: decode(title).trim(),
+      year,
+      poster: /<img[^>]*src="([^"]+)"/.exec(chunk)?.[1] || "",
+      url: b + href,
+      kind: kindOf(href)
+    });
+    if (items.length >= MAX2) break;
+  }
+  return items;
+}
+var res = (s) => (/(\d{3,4})p/.exec(s) || [])[0] || "";
+var hdr = (s) => (/\bDV\b|Dolby ?Vision/i.test(s) ? "DV " : "") + (/HDR/i.test(s) ? "HDR" : /SDR/i.test(s) ? "SDR" : "");
+var join = (...p) => p.map((x) => String(x).trim()).filter(Boolean).join(" \xB7 ");
+var hubcloudHref = (s) => /href="([^"]+)"[^>]*>\s*(?:<span[^>]*>)?\s*Download HubCloud/i.exec(s)?.[1] || "";
+async function fourkDetail(url) {
+  const html = await get(url);
+  const kind = kindOf(url);
+  const title = decode(strip(/<h1[^>]*class="page-title"[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] || /<title>([^<]*)</.exec(html)?.[1] || "").replace(/ - 4K-HDHub$/, ""));
+  const poster = decode(/property="og:image" content="([^"]+)"/.exec(html)?.[1] || "");
+  const items = [];
+  if (kind === "m") {
+    for (const c of html.split('class="download-item').slice(1)) {
+      const link = hubcloudHref(c);
+      if (!link) continue;
+      const head = strip(/class="flex-1[^>]*>([\s\S]*?)<\/div>/.exec(c)?.[1] || "");
+      const size = /(\d+(?:\.\d+)? ?[GM]B)/.exec(head)?.[1] || "";
+      items.push({ ref: "4k:" + decode(link), label: join(res(head), hdr(head), size) || head.slice(0, 60) });
+    }
+  } else {
+    for (const g of html.split('class="season-item').slice(1)) {
+      const gt = strip(/episode-title">([^<]*)</.exec(g)?.[1] || "");
+      for (const e of g.split('class="episode-download-item"').slice(1)) {
+        const link = hubcloudHref(e);
+        const m = /S(\d+)E(\d+)/i.exec(e);
+        if (!link || !m) continue;
+        const size = /badge-size">([^<]*)</.exec(e)?.[1] || "";
+        items.push({ ref: "4k:" + decode(link), label: join(`T${+m[1]} E${+m[2]}`, res(gt), hdr(gt), size) });
+      }
+    }
+  }
+  return { title, kind, poster, items };
+}
+var b64 = (s) => kino.crypto && typeof kino.crypto.convert === "function" ? kino.crypto.convert(s, "base64", "utf8") : atob(s);
+var rot13 = (s) => s.replace(/[a-z]/gi, (c) => {
+  const k = c <= "Z" ? 65 : 97;
+  return String.fromCharCode((c.charCodeAt(0) - k + 13) % 26 + k);
+});
+async function unwrap(link) {
+  if (HUBCLOUD.test(link)) return link;
+  const html = await get(link);
+  const blob = [...html.matchAll(/s\('o','([A-Za-z0-9+/=]+)'/g)].map((x) => x[1]).join("");
+  if (!blob) return "";
+  const o = JSON.parse(b64(rot13(b64(b64(blob))))).o;
+  return o ? b64(o) : "";
+}
+async function resolve4K(ref) {
+  try {
+    const link = String(ref || "").replace(/^4k:/, "");
+    if (!/^https?:\/\//.test(link)) return null;
+    const url = await unwrap(link);
+    if (!url) return null;
+    const out = await kino.plugins.call("resolver", "resolve", { url, referer: null });
+    const s = (out && Array.isArray(out.streams) ? out.streams : []).find((x) => x && x.url && x.kind !== "bytes");
+    if (!s) return null;
+    const headers = {};
+    if (s.referer) headers.Referer = s.referer;
+    if (Array.isArray(s.headers)) {
+      for (const h of s.headers) if (h && h.name) headers[h.name] = String(h.value);
+    } else if (s.headers && typeof s.headers === "object") Object.assign(headers, s.headers);
+    return { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers };
+  } catch {
+    return null;
+  }
+}
+
 // src/ui/coleccion.js
 var COL_TICK = "colTick";
-var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin9 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 function coleccionView(ctx) {
   const state = ctx && ctx.state || {};
   const col = findColeccion(state.col);
   const tv = ctx && ctx.device === "tv";
   const c = caps(ctx);
-  const msg = (es, en) => [{ type: "Text", key: "colMsg", style: "p", color: "muted", ...twin8(es, en) }];
-  const content = col ? [{ type: "titleGrid", key: "colGrid", items: col.items, columns: tv ? 6 : 3, flex: 1, done: true }] : state.colFailed ? msg("No encontramos esta colecci\xF3n.", "We could not find this collection.") : msg("Cargando\u2026", "Loading\u2026");
+  const msg2 = (es, en) => [{ type: "Text", key: "colMsg", style: "p", color: "muted", ...twin9(es, en) }];
+  const content = col ? [{ type: "titleGrid", key: "colGrid", items: col.items, columns: tv ? 6 : 3, flex: 1, done: true }] : state.colFailed ? msg2("No encontramos esta colecci\xF3n.", "We could not find this collection.") : msg2("Cargando\u2026", "Loading\u2026");
   const body = { type: "Column", key: "colPage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...tv ? [] : [navChips("col")],
-    ...col ? [{ type: "Text", key: "colTitle", style: "h4", bold: true, ...twin8(col.title, col.titleEn || col.title) }] : [],
+    ...col ? [{ type: "Text", key: "colTitle", style: "h4", bold: true, ...twin9(col.title, col.titleEn || col.title) }] : [],
     ...content
   ] };
   return shell(ctx, { section: "col", body, root: col || state.colFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: COL_TICK } } });
@@ -3361,9 +3536,9 @@ async function resolvePluto(mediaId, raw) {
     if (!r.ok) return null;
     const j = r.json();
     if (!j?.sessionToken) return null;
-    const base = j.servers?.stitcher || STITCHER;
+    const base2 = j.servers?.stitcher || STITCHER;
     const params = j.stitcherParams || "";
-    const url = `${base}/v2/stitch/hls/channel/${encodeURIComponent(id)}/master.m3u8?${params}${params ? "&" : ""}jwt=${encodeURIComponent(j.sessionToken)}`;
+    const url = `${base2}/v2/stitch/hls/channel/${encodeURIComponent(id)}/master.m3u8?${params}${params ? "&" : ""}jwt=${encodeURIComponent(j.sessionToken)}`;
     return { url, mime: "application/x-mpegURL", label: raw?.name };
   } catch {
     return null;
@@ -3379,13 +3554,13 @@ function mimeFor(url) {
   return "application/x-mpegURL";
 }
 async function getJson(url, timeoutMs) {
-  const res = await kino.fetch(url, { method: "GET", headers: { Accept: "application/json" }, timeoutMs: timeoutMs || 15e3 });
-  if (!res || !res.ok) {
-    const e = new Error("stremio " + (res && res.status) + " " + url);
-    e.status = res && res.status;
+  const res2 = await kino.fetch(url, { method: "GET", headers: { Accept: "application/json" }, timeoutMs: timeoutMs || 15e3 });
+  if (!res2 || !res2.ok) {
+    const e = new Error("stremio " + (res2 && res2.status) + " " + url);
+    e.status = res2 && res2.status;
     throw e;
   }
-  return res.json();
+  return res2.json();
 }
 function makeStremio(cfg2) {
   const hosts = (cfg2.hosts || []).map((h) => String(typeof h === "string" ? h : h.base).replace(/\/+$/, ""));
@@ -3394,9 +3569,9 @@ function makeStremio(cfg2) {
     /** All http streams of /stream/<path>.json across hosts (path e.g. "movie/tt1"); a failing host is skipped. */
     async streams(path) {
       const out = [];
-      for (const base of hosts) {
+      for (const base2 of hosts) {
         try {
-          const body = await getJson(base + "/stream/" + path + ".json", cfg2.streamTimeoutMs);
+          const body = await getJson(base2 + "/stream/" + path + ".json", cfg2.streamTimeoutMs);
           for (const x of Array.isArray(body && body.streams) ? body.streams : []) if (x && httpOk(x.url)) out.push(x);
         } catch (e) {
         }
@@ -3405,9 +3580,9 @@ function makeStremio(cfg2) {
     },
     async resolve(rawId) {
       const id = encodeURIComponent(String(rawId == null ? "" : rawId));
-      for (const base of hosts) {
+      for (const base2 of hosts) {
         try {
-          const body = await getJson(base + "/stream/tv/" + id + ".json", cfg2.streamTimeoutMs);
+          const body = await getJson(base2 + "/stream/tv/" + id + ".json", cfg2.streamTimeoutMs);
           const s = (Array.isArray(body && body.streams) ? body.streams : []).find((x) => x && httpOk(x.url));
           if (!s) continue;
           const out = { url: s.url, mime: mimeFor(s.url) };
@@ -3482,7 +3657,7 @@ var ICONS = {
   explore: "filter_list",
   seen: "bookmark"
 };
-var twin9 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin10 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var fromOf = (state) => state && typeof state.from === "string" && SECTIONS.some((s) => s.id === state.from && s.id !== "menu") ? state.from : "home";
 function menuView(ctx) {
   const c = caps(ctx);
@@ -3491,12 +3666,12 @@ function menuView(ctx) {
     type: "ListTile",
     key,
     leading: { type: "Icon", key: key + "-icon", name: icon },
-    ...twin9(es, en, "title"),
+    ...twin10(es, en, "title"),
     onTap,
     ...here ? { trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}
   });
   const body = { type: "SingleChildScrollView", key: "menu", flex: 1, padding: { top: 0, bottom: 0, start: sp(8 + c.insets.left), end: sp(8 + c.insets.right) }, children: [
-    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin9("Men\xFA", "Menu") },
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin10("Men\xFA", "Menu") },
     ...SECTIONS.map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
     tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
   ] };
@@ -3714,7 +3889,7 @@ var T3 = {
   }
 };
 var t = (k) => (isEs() ? T3.es : T3.en)[k];
-var notIn = (msg) => status().ready ? kino.error("not_found", msg, { userMessage: t("notFound") }) : kino.error("unavailable", msg, { userMessage: t("notYet") });
+var notIn = (msg2) => status().ready ? kino.error("not_found", msg2, { userMessage: t("notFound") }) : kino.error("unavailable", msg2, { userMessage: t("notYet") });
 function cfg(key, fallback) {
   try {
     const v = kino.config.get(key);
@@ -3814,7 +3989,7 @@ async function kindPage(list, from, kind) {
   return { items, next: at < list.length ? String(at) : void 0 };
 }
 function browseTarget(parts) {
-  const decode = (raw) => {
+  const decode2 = (raw) => {
     try {
       return decodeURIComponent(raw);
     } catch {
@@ -3836,7 +4011,7 @@ function browseTarget(parts) {
     tok = parts[2];
     from = 3;
   }
-  const code = codeOfName(decode(parts.slice(from).join(":")));
+  const code = codeOfName(decode2(parts.slice(from).join(":")));
   return code ? { tok, code } : null;
 }
 async function browse(ref, cursor) {
@@ -4002,15 +4177,15 @@ async function tryCopy(sv) {
       ...subs ? { subtitles: [{ lang: "es", url: subs, format: "vtt", label: "Espa\xF1ol" }] } : {}
     } };
   }
-  let res;
+  let res2;
   try {
-    res = await kino.plugins.call("resolver", "resolve", { url: sv[0], referer: sv[4] || null });
+    res2 = await kino.plugins.call("resolver", "resolve", { url: sv[0], referer: sv[4] || null });
   } catch (e) {
     if (e && e.code === "provider_missing") throw resolverMissingError();
     return { state: e && e.code === "timeout" ? "timeout" : "failed" };
   }
-  const s = (res && Array.isArray(res.streams) ? res.streams : []).find((x) => x && x.url && (x.kind !== "bytes" || cleanBytes(x.bytes)));
-  if (!s) return { state: res && res.error === "dead" ? "dead" : "failed" };
+  const s = (res2 && Array.isArray(res2.streams) ? res2.streams : []).find((x) => x && x.url && (x.kind !== "bytes" || cleanBytes(x.bytes)));
+  if (!s) return { state: res2 && res2.error === "dead" ? "dead" : "failed" };
   const headers = {};
   if (s.referer) headers.Referer = s.referer;
   if (Array.isArray(s.headers)) {
@@ -4101,11 +4276,24 @@ async function resolveLive(ref) {
   if (!r) throw kino.error("unavailable", "no live stream for " + ref, { userMessage: isEs() ? "Este canal no est\xE1 disponible ahora." : "This channel is not available right now." });
   return r;
 }
+async function loadFourk(query) {
+  try {
+    const l = await fourkList(query || "");
+    return { fourkItems: (Array.isArray(l) ? l : []).slice(0, 40).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind })), fourkFailed: false };
+  } catch {
+    return { fourkFailed: true };
+  }
+}
 async function resolve(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "FYLMOTV opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const t0 = Date.now();
   const s = String(ref || "");
   if (/^(tv|radio):/.test(s)) return resolveLive(s);
+  if (s.startsWith("4k:")) {
+    const r = await resolve4K(s);
+    if (!r) throw kino.error("unavailable", "no 4k stream for " + s, { userMessage: isEs() ? "Esta copia 4K no est\xE1 disponible ahora." : "This 4K copy is not available right now." });
+    return r;
+  }
   const p = parsePlay(s);
   if (!p) throw kino.error("not_found", "bad ref: " + s, { userMessage: t("notFound") });
   const all0 = await serversOf(p.id, p.kind, p.key);
@@ -4201,6 +4389,7 @@ async function catalogView(c, settings) {
   const section2 = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section2 === "menu") return menuView(c);
   if (section2 === "tv" || section2 === "radio") return liveView(c, section2);
+  if (section2 === "4k") return fourkView(c);
   if (section2 === "col") return coleccionView(c);
   const data = readHome2();
   const st = c.state || {};
@@ -4473,12 +4662,34 @@ async function screenEvent(ev) {
         return { state: { liveQuery: String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
       case "liveClear":
         return { state: { liveQuery: "", liveCat: "" } };
+      case "fourkTick":
+        return { state: await loadFourk(ev && ev.state && ev.state.fourkQuery) };
+      case "fourkSearch": {
+        const q = String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim();
+        return { state: { fourkQuery: q, ...await loadFourk(q) } };
+      }
+      case "fourkClear":
+        return { state: { fourkQuery: "", ...await loadFourk("") } };
+      case "fourkOpen":
+        try {
+          const d = await fourkDetail(String(ev && ev.arg));
+          if (!d || !Array.isArray(d.items) || !d.items.length) return { state: { fourkDetailFailed: true } };
+          return { state: { fourkDetail: { title: d.title, kind: d.kind, poster: d.poster, items: d.items.slice(0, 60).map((i) => ({ ref: i.ref, label: i.label })) }, fourkDetailFailed: false } };
+        } catch {
+          return { state: { fourkDetailFailed: true } };
+        }
+      case "fourkBack":
+        return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) {
           await ensureColecciones();
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
+        }
+        if (navSection(name) === "4k") {
+          const out = await navigate(ev, "4k");
+          return { ...out, state: { ...out.state, fourkQuery: "", fourkDetail: null, fourkDetailFailed: false, ...await loadFourk("") } };
         }
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);
@@ -4517,8 +4728,8 @@ async function setupRun() {
   try {
     r = await step({ waitMs: 1e3 });
   } catch (e) {
-    const msg = e && e.code === "no_space" ? t("noSpace") : t("setupFailed");
-    throw kino.error("unavailable", "catalog step failed: " + (e && (e.code || e.message) || e), { userMessage: msg });
+    const msg2 = e && e.code === "no_space" ? t("noSpace") : t("setupFailed");
+    throw kino.error("unavailable", "catalog step failed: " + (e && (e.code || e.message) || e), { userMessage: msg2 });
   }
   return r.done || status().usable ? { done: true, progress: 1 } : { done: false, progress: r.progress, label: r.label };
 }
