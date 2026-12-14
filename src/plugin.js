@@ -49,7 +49,7 @@ export async function screenEvent(ev) { return menuEvent(ev); }
 // Capability "channels" (pestaña nativa "En vivo").
 export async function liveCategories() { return CATEGORIES; }
 export async function liveChannels({ categoryId, cursor } = {}) {
-  const m = /^(tv|radio):([a-z0-9]+)$/.exec(String(categoryId || ""));
+  const m = /^(tv|radio)-([a-z0-9]+)$/.exec(String(categoryId || ""));
   if (!m) return { items: [], next: null };
   try {
     await ensureCatalog();

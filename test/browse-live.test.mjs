@@ -39,21 +39,21 @@ test("browse resiliente: catalog.search lanza -> vacio", async () => {
 test("liveCategories: lista real tv + radio", async () => {
   const c = await liveCategories();
   assert.ok(c.length > 0 && c.length <= 200);
-  assert.ok(c.every((x) => /^(tv|radio):[a-z0-9]+$/.test(x.id) && /^(TV|Radio) · /.test(x.title)));
-  assert.ok(c.some((x) => x.id.startsWith("tv:")) && c.some((x) => x.id.startsWith("radio:")));
+  assert.ok(c.every((x) => /^(tv|radio)-[a-z0-9]+$/.test(x.id) && /^(TV|Radio) · /.test(x.title)));
+  assert.ok(c.some((x) => x.id.startsWith("tv-")) && c.some((x) => x.id.startsWith("radio-")));
 });
 test("liveChannels: consulta con z, mapea y pagina; errores -> vacío", async () => {
-  const r = await liveChannels({ categoryId: "tv:deportes", cursor: null });
+  const r = await liveChannels({ categoryId: "tv-deportes", cursor: null });
   assert.equal(calls.at(-1).q, "kindtvz catdeportesz");
   assert.equal(calls.at(-1).limit, 100);
-  assert.deepEqual(r.items[0], { id: "tv-pluto-0", title: "Canal 0", ref: "tv:pluto:0", logo: "https://x/0.png", categoryId: "tv:deportes" });
+  assert.deepEqual(r.items[0], { id: "tv-pluto-0", title: "Canal 0", ref: "tv:pluto:0", logo: "https://x/0.png", categoryId: "tv-deportes" });
   assert.equal(r.next, "100");
-  assert.equal((await liveChannels({ categoryId: "radio:pop", cursor: "100" })).next, null);
+  assert.equal((await liveChannels({ categoryId: "radio-pop", cursor: "100" })).next, null);
   assert.equal(calls.at(-1).offset, 100);
   assert.deepEqual(await liveChannels({ categoryId: "bad" }), { items: [], next: null });
   const prev = globalThis.kino.catalog.search;
   globalThis.kino.catalog.search = async () => { throw new Error("boom"); };
-  try { assert.deepEqual(await liveChannels({ categoryId: "tv:deportes" }), { items: [], next: null }); }
+  try { assert.deepEqual(await liveChannels({ categoryId: "tv-deportes" }), { items: [], next: null }); }
   finally { globalThis.kino.catalog.search = prev; }
 });
 test("section devuelve { rows }", async () => {

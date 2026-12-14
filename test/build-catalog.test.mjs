@@ -45,7 +45,7 @@ test("slug normaliza acentos, espacios y símbolos", () => {
 });
 test("categorías reales por kind", async () => {
   const { categories } = await buildCatalog(dbPath, join(dir, "out2"));
-  assert.deepEqual(categories, [{ id: "tv:estilodevida", title: "TV · Estilo de vida" }, { id: "radio:pop", title: "Radio · Pop" }]);
+  assert.deepEqual(categories, [{ id: "tv-estilodevida", title: "TV · Estilo de vida" }, { id: "radio-pop", title: "Radio · Pop" }]);
 });
 test("refOf public8934 sin prefijo public-", () => {
   const row = (media_id, raw = "{}") => ({ kind: "tv", provider: "public8934", media_id, raw });
@@ -54,4 +54,10 @@ test("refOf public8934 sin prefijo public-", () => {
   assert.equal(refOf(row("public-m3u:x")), "tv:public8934:m3u:x");
   assert.equal(refOf(row("iCarly.us")), "tv:public8934:iCarly.us");
   assert.equal(refOf({ kind: "tv", provider: "pluto", media_id: "pluto:abc", raw: "{}" }), "tv:pluto:abc");
+});
+
+test("los ids de CATEGORIES cumplen el patrón de id de Kino (sin ':')", async () => {
+  const { CATEGORIES } = await import("../src/catalog/categories.js");
+  assert.ok(CATEGORIES.length > 0 && CATEGORIES.length <= 200);
+  for (const c of CATEGORIES) assert.match(c.id, /^[A-Za-z0-9._~-]{1,128}$/, c.id);
 });

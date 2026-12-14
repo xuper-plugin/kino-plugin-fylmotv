@@ -374,195 +374,195 @@ async function resolveVod(ref, addons2 = VOD_ADDONS) {
 // src/catalog/categories.js
 var CATEGORIES = [
   {
-    "id": "tv:247",
+    "id": "tv-247",
     "title": "TV \xB7 24/7"
   },
   {
-    "id": "tv:animegaming",
+    "id": "tv-animegaming",
     "title": "TV \xB7 Anime & Gaming"
   },
   {
-    "id": "tv:ciencia",
+    "id": "tv-ciencia",
     "title": "TV \xB7 Ciencia"
   },
   {
-    "id": "tv:cineyseries",
+    "id": "tv-cineyseries",
     "title": "TV \xB7 Cine y series"
   },
   {
-    "id": "tv:clima",
+    "id": "tv-clima",
     "title": "TV \xB7 Clima"
   },
   {
-    "id": "tv:cocina",
+    "id": "tv-cocina",
     "title": "TV \xB7 Cocina"
   },
   {
-    "id": "tv:competencia",
+    "id": "tv-competencia",
     "title": "TV \xB7 Competencia"
   },
   {
-    "id": "tv:compras",
+    "id": "tv-compras",
     "title": "TV \xB7 Compras"
   },
   {
-    "id": "tv:cultura",
+    "id": "tv-cultura",
     "title": "TV \xB7 Cultura"
   },
   {
-    "id": "tv:curiosidad",
+    "id": "tv-curiosidad",
     "title": "TV \xB7 Curiosidad"
   },
   {
-    "id": "tv:deportes",
+    "id": "tv-deportes",
     "title": "TV \xB7 Deportes"
   },
   {
-    "id": "tv:documentales",
+    "id": "tv-documentales",
     "title": "TV \xB7 Documentales"
   },
   {
-    "id": "tv:economia",
+    "id": "tv-economia",
     "title": "TV \xB7 Econom\xEDa"
   },
   {
-    "id": "tv:educacion",
+    "id": "tv-educacion",
     "title": "TV \xB7 Educaci\xF3n"
   },
   {
-    "id": "tv:entretenimiento",
+    "id": "tv-entretenimiento",
     "title": "TV \xB7 Entretenimiento"
   },
   {
-    "id": "tv:estilodevida",
+    "id": "tv-estilodevida",
     "title": "TV \xB7 Estilo de Vida"
   },
   {
-    "id": "tv:familiar",
+    "id": "tv-familiar",
     "title": "TV \xB7 Familiar"
   },
   {
-    "id": "tv:general",
+    "id": "tv-general",
     "title": "TV \xB7 General"
   },
   {
-    "id": "tv:infantiles",
+    "id": "tv-infantiles",
     "title": "TV \xB7 Infantiles"
   },
   {
-    "id": "tv:institucional",
+    "id": "tv-institucional",
     "title": "TV \xB7 Institucional"
   },
   {
-    "id": "tv:investigacion",
+    "id": "tv-investigacion",
     "title": "TV \xB7 Investigaci\xF3n"
   },
   {
-    "id": "tv:motor",
+    "id": "tv-motor",
     "title": "TV \xB7 Motor"
   },
   {
-    "id": "tv:musica",
+    "id": "tv-musica",
     "title": "TV \xB7 M\xFAsica"
   },
   {
-    "id": "tv:naturaleza",
+    "id": "tv-naturaleza",
     "title": "TV \xB7 Naturaleza"
   },
   {
-    "id": "tv:noticias",
+    "id": "tv-noticias",
     "title": "TV \xB7 Noticias"
   },
   {
-    "id": "tv:novelas",
+    "id": "tv-novelas",
     "title": "TV \xB7 Novelas"
   },
   {
-    "id": "tv:reality",
+    "id": "tv-reality",
     "title": "TV \xB7 Reality"
   },
   {
-    "id": "tv:religion",
+    "id": "tv-religion",
     "title": "TV \xB7 Religi\xF3n"
   },
   {
-    "id": "tv:retro",
+    "id": "tv-retro",
     "title": "TV \xB7 Retro"
   },
   {
-    "id": "tv:southpark",
+    "id": "tv-southpark",
     "title": "TV \xB7 South Park"
   },
   {
-    "id": "tv:teen",
+    "id": "tv-teen",
     "title": "TV \xB7 Teen"
   },
   {
-    "id": "tv:tvenvivo",
+    "id": "tv-tvenvivo",
     "title": "TV \xB7 TV en vivo"
   },
   {
-    "id": "tv:viajes",
+    "id": "tv-viajes",
     "title": "TV \xB7 Viajes"
   },
   {
-    "id": "tv:zonaparanormal",
+    "id": "tv-zonaparanormal",
     "title": "TV \xB7 Zona Paranormal"
   },
   {
-    "id": "radio:blues",
+    "id": "radio-blues",
     "title": "Radio \xB7 Blues"
   },
   {
-    "id": "radio:country",
+    "id": "radio-country",
     "title": "Radio \xB7 Country"
   },
   {
-    "id": "radio:danceydisco",
+    "id": "radio-danceydisco",
     "title": "Radio \xB7 Dance y Disco"
   },
   {
-    "id": "radio:deportes",
+    "id": "radio-deportes",
     "title": "Radio \xB7 Deportes"
   },
   {
-    "id": "radio:folkymundo",
+    "id": "radio-folkymundo",
     "title": "Radio \xB7 Folk y mundo"
   },
   {
-    "id": "radio:hiphopyrb",
+    "id": "radio-hiphopyrb",
     "title": "Radio \xB7 Hip-Hop y R&B"
   },
   {
-    "id": "radio:latina",
+    "id": "radio-latina",
     "title": "Radio \xB7 Latina"
   },
   {
-    "id": "radio:musica",
+    "id": "radio-musica",
     "title": "Radio \xB7 M\xFAsica"
   },
   {
-    "id": "radio:musicaambiental",
+    "id": "radio-musicaambiental",
     "title": "Radio \xB7 M\xFAsica ambiental"
   },
   {
-    "id": "radio:noticiasytalk",
+    "id": "radio-noticiasytalk",
     "title": "Radio \xB7 Noticias y Talk"
   },
   {
-    "id": "radio:otros",
+    "id": "radio-otros",
     "title": "Radio \xB7 Otros"
   },
   {
-    "id": "radio:pop",
+    "id": "radio-pop",
     "title": "Radio \xB7 Pop"
   },
   {
-    "id": "radio:reggae",
+    "id": "radio-reggae",
     "title": "Radio \xB7 Reggae"
   },
   {
-    "id": "radio:rock",
+    "id": "radio-rock",
     "title": "Radio \xB7 Rock"
   }
 ];
@@ -619,7 +619,7 @@ async function liveCategories() {
   return CATEGORIES;
 }
 async function liveChannels({ categoryId, cursor } = {}) {
-  const m = /^(tv|radio):([a-z0-9]+)$/.exec(String(categoryId || ""));
+  const m = /^(tv|radio)-([a-z0-9]+)$/.exec(String(categoryId || ""));
   if (!m) return { items: [], next: null };
   try {
     await ensureCatalog();
