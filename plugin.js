@@ -2288,8 +2288,6 @@ var isSupporter = () => {
 var enter = () => kino.storage.set("supporter", JSON.stringify({ at: Date.now() }));
 var T2 = {
   es: {
-    title: "FYLMOTV es especial",
-    body: "A diferencia de otros plugins, FYLMOTV funciona con un servidor propio que busca, revisa y mantiene al d\xEDa miles de pel\xEDculas y series para que siempre encuentres una copia que cargue. Ese servidor cuesta dinero cada mes.",
     pitch: "Apoyar es voluntario: si FYLMOTV te sirve, con lo que quieras, desde 1 d\xF3lar, nos ayudas a mantenerlo vivo para ti y para todos.",
     support: "\xBFQuieres apoyar?",
     kofi: "\u2615 Apoyar en Ko-fi",
@@ -2299,8 +2297,6 @@ var T2 = {
     enterHint: "Puedes entrar ahora, apoyes o no."
   },
   en: {
-    title: "FYLMOTV is special",
-    body: "Unlike other plugins, FYLMOTV runs on its own server that searches, checks and keeps thousands of movies and series up to date so you can always find a copy that loads. That server costs money every month.",
     pitch: "Support is voluntary: if FYLMOTV is useful to you, any amount from 1 dollar helps keep it alive for you and everyone.",
     support: "Want to support?",
     kofi: "\u2615 Support on Ko-fi",
@@ -2331,8 +2327,6 @@ function paywallView(ctx) {
   ];
   const children = [
     { type: "Image", key: "pwMark", url: wordmark(), aspect: WORDMARK_ASPECT, fit: "contain", h: 48, alt: "FYLMOTV", altEn: "FYLMOTV" },
-    { type: "Text", key: "pwTitle", style: "h2", bold: true, textAlign: "center", text: T2.es.title, textEn: T2.en.title },
-    { type: "Text", key: "pwBody", style: "p", textAlign: "center", text: T2.es.body, textEn: T2.en.body },
     { type: "Card", key: "pwSupportCard", variant: "outlined", children: [{ type: "Column", key: "pwSupportIn", padding: 16, gap: 12, crossAxisAlignment: "center", children: [
       { type: "Text", key: "pwSupport", style: "h4", bold: true, textAlign: "center", text: T2.es.support, textEn: T2.en.support },
       { type: "Text", key: "pwPitch", style: "p", textAlign: "center", text: T2.es.pitch, textEn: T2.en.pitch },
