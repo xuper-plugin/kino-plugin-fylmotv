@@ -27,6 +27,8 @@ import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
 import { sectionTree } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
+import { fourkView } from "./fourk/page.js";
+import { fourkList, fourkDetail, resolve4K } from "./fourk/scraper.js";
 import { ensureColecciones } from "./data/colecciones.js";
 import { coleccionView } from "./ui/coleccion.js";
 import { resolvePluto } from "./live/pluto.js";
@@ -508,11 +510,24 @@ async function resolveLive(ref) {
   return r;
 }
 
+// The 4K list for the state: at most 40 items, only the Item fields; a network failure is a flag, never a throw.
+async function loadFourk(query) {
+  try {
+    const l = await fourkList(query || "");
+    return { fourkItems: (Array.isArray(l) ? l : []).slice(0, 40).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind })), fourkFailed: false };
+  } catch { return { fourkFailed: true }; }
+}
+
 export async function resolve(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "FYLMOTV opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const t0 = Date.now();
   const s = String(ref || "");
   if (/^(tv|radio):/.test(s)) return resolveLive(s);
+  if (s.startsWith("4k:")) {
+    const r = await resolve4K(s);
+    if (!r) throw kino.error("unavailable", "no 4k stream for " + s, { userMessage: isEs() ? "Esta copia 4K no está disponible ahora." : "This 4K copy is not available right now." });
+    return r;
+  }
   const p = parsePlay(s);
   if (!p) throw kino.error("not_found", "bad ref: " + s, { userMessage: t("notFound") });
   const all0 = await serversOf(p.id, p.kind, p.key);
@@ -625,6 +640,7 @@ async function catalogView(c, settings) {
   const section = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section === "menu") return menuView(c);
   if (section === "tv" || section === "radio") return liveView(c, section);
+  if (section === "4k") return fourkView(c);
   if (section === "col") return coleccionView(c);
   const data = readHome();
   // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
@@ -875,12 +891,26 @@ export async function screenEvent(ev) {
       case "colTick": return { state: { colFailed: !(await ensureColecciones()) } };
       case "liveSearch": return { state: { liveQuery: String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
       case "liveClear": return { state: { liveQuery: "", liveCat: "" } };
+      case "fourkTick": return { state: await loadFourk(ev && ev.state && ev.state.fourkQuery) };
+      case "fourkSearch": { const q = String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(); return { state: { fourkQuery: q, ...(await loadFourk(q)) } }; }
+      case "fourkClear": return { state: { fourkQuery: "", ...(await loadFourk("")) } };
+      case "fourkOpen":
+        try {
+          const d = await fourkDetail(String(ev && ev.arg));
+          if (!d || !Array.isArray(d.items) || !d.items.length) return { state: { fourkDetailFailed: true } };
+          return { state: { fourkDetail: { title: d.title, kind: d.kind, poster: d.poster, items: d.items.slice(0, 60).map((i) => ({ ref: i.ref, label: i.label })) }, fourkDetailFailed: false } };
+        } catch { return { state: { fourkDetailFailed: true } }; }
+      case "fourkBack": return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) { // a collection's page; its tile's id is slug()ed, so match by that
           await ensureColecciones();
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
+        }
+        if (navSection(name) === "4k") {
+          const out = await navigate(ev, "4k");
+          return { ...out, state: { ...out.state, fourkQuery: "", fourkDetail: null, fourkDetailFailed: false, ...(await loadFourk("")) } };
         }
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);

@@ -25,7 +25,7 @@ const require_gunzip = (b) => gunzipSync(Buffer.from(b, "base64")).toString("utf
 const ok = (body) => ({ ok: true, base64: () => body, json: () => JSON.parse(body), text: async () => body });
 
 test("shell: tv and radio are sections and nav events", () => {
-  assert.deepEqual(SECTIONS.slice(-2).map((s) => s.id), ["tv", "radio"]);
+  assert.deepEqual(SECTIONS.slice(-3, -1).map((s) => s.id), ["tv", "radio"]);
   assert.equal(navSection("nav.tv"), "tv");
   assert.equal(navSection("nav.radio"), "radio");
   assert.ok(isSection("tv") && isSection("radio"));
