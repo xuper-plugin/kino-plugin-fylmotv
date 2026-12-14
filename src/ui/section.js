@@ -14,8 +14,10 @@ const twin = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 export const rowsOf = (data, section) => {
   const all = ((data && data.rows) || []).filter((r) => r.items.length
     && (r.sec ? r.sec === section || (section === "home" && r.tiles) : section === "home" || (IDS[section] || /$^/).test(r.id)));
-  // Inicio: the franchise tiles (feed "selecciones") go under the trending rows
-  return section === "home" ? [...all.filter((r) => !r.tiles), ...all.filter((r) => r.tiles)] : all;
+  // Inicio: the feed's rows (categories, 4K), then the franchise tiles, then a couple of live rows (TV has its own page)
+  if (section !== "home") return all;
+  const live = all.filter((r) => !r.sec && /^(tv|radio)-/.test(r.id));
+  return [...all.filter((r) => !r.tiles && !live.includes(r)), ...all.filter((r) => r.tiles), ...live.slice(0, 2)];
 };
 /** The hero's slides: the trending titles of the section (TV and Radio have no hero). */
 export function slidesOf(data, section) {

@@ -1,8 +1,8 @@
-// The dynamic home (home.json.gz from the `catalog` release, gzipped like megavideo's), cached in kino.storage for 6 h;
+// The dynamic home (home.json.gz from the `catalog` release, gzipped like megavideo's), cached in kino.storage for 1 h;
 // null when there is neither network nor cache. famili's fylmotv-home-publish.sh regenerates and uploads it.
 const URL_HOME = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/home.json.gz";
 const KEY = "homeFeed";
-const FRESH_MS = 6 * 3600 * 1000;
+const FRESH_MS = 3600 * 1000; // famili republishes every 6 h; 1 h keeps a new home from waiting up to 12 h
 let mem = null; // { at, feed }
 let inflight;
 

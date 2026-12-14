@@ -1,3 +1,4 @@
+import { abort } from "../abort.js";
 // Mapple. Reversed from FYLMOTV's classes r02/p02/q02/o02 (SITE is hardcoded; the app reads it from config extras.mapple).
 //   1. GET <base>/ (cookies)  2. POST /api/ui/session -> token  3. POST /api/media-session {mediaId,mediaType,tv_slug,requestToken}
 //      -> {success,token} or {requiresPow,pow:{challenge,difficulty,challengeId}}: find nonce with SHA-256(challenge+nonce) having
@@ -142,15 +143,17 @@ async function session(mediaId, mediaType, tvSlug, referer) {
 
 async function stream(src, mediaId, mediaType, tvSlug, referer, sess, headers) {
   try {
+    const cut = () => abort.on || sess.done; // the pick was made, or mapple already answered: Kino would wait for us
+    if (cut()) return null;
     const enc = await post("/api/encrypt", sess.jar, referer, JSON.stringify({ data: { mediaId, mediaType, tv_slug: tvSlug, source: src }, endpoint: "stream-encrypted", requestToken: sess.requestToken }));
     if (!enc.ok) return null;
     const path = (await enc.json()).url;
-    if (!path) return null;
+    if (!path || cut()) return null;
     const r = await kino.fetch(`${SITE}${path}&requestToken=${encodeURIComponent(sess.requestToken)}&token=${encodeURIComponent(sess.token)}`, { headers: reqHeaders(sess.jar, referer, false), timeoutMs: 12000, maxBytes: 65536 });
     if (!r.ok) return null;
     const j = await r.json();
     const url = j && j.data && j.data.stream_url;
-    if (!j.success || typeof url !== "string" || !url.startsWith("http") || url.includes("playback-unavailable")) return null;
+    if (!j.success || typeof url !== "string" || !url.startsWith("http") || url.includes("playback-unavailable") || cut()) return null;
     const probe = await kino.fetch(url, { headers, timeoutMs: 12000, maxBytes: 4096 });
     return probe.ok ? url : null;
   } catch { return null; }
@@ -183,6 +186,7 @@ export async function resolve(p) {
     if (!sess) return null;
     const headers = { Referer: SITE + "/", Origin: SITE, "User-Agent": UA };
     const urls = await firstPlus(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)), 2000);
+    sess.done = true;
     const uniq = [...new Set(urls.filter(Boolean))];
     if (!uniq.length) return null;
     const item = (url) => ({ url, label: name, headers, ...(/m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {}) });

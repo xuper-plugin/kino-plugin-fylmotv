@@ -487,7 +487,9 @@ var IDS = { movies: /^(vod|pop)-movies$/, series: /^(vod|pop)-series$/, tv: /^tv
 var twin3 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var rowsOf = (data, section2) => {
   const all = (data && data.rows || []).filter((r) => r.items.length && (r.sec ? r.sec === section2 || section2 === "home" && r.tiles : section2 === "home" || (IDS[section2] || /$^/).test(r.id)));
-  return section2 === "home" ? [...all.filter((r) => !r.tiles), ...all.filter((r) => r.tiles)] : all;
+  if (section2 !== "home") return all;
+  const live = all.filter((r) => !r.sec && /^(tv|radio)-/.test(r.id));
+  return [...all.filter((r) => !r.tiles && !live.includes(r)), ...all.filter((r) => r.tiles), ...live.slice(0, 2)];
 };
 function slidesOf(data, section2) {
   const fed = (data && data.rows || []).find((r) => r.sec === section2 && r.items.length && !r.tiles);
@@ -589,7 +591,7 @@ function menuView(ctx) {
 // src/ui/homefeed.js
 var URL_HOME = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/home.json.gz";
 var KEY2 = "homeFeed";
-var FRESH_MS2 = 6 * 3600 * 1e3;
+var FRESH_MS2 = 3600 * 1e3;
 var mem = null;
 var inflight2;
 var valid = (f) => !!f && Array.isArray(f.sections);
@@ -1442,15 +1444,17 @@ async function session(mediaId, mediaType, tvSlug, referer) {
 }
 async function stream(src, mediaId, mediaType, tvSlug, referer, sess, headers) {
   try {
+    const cut = () => abort.on || sess.done;
+    if (cut()) return null;
     const enc = await post("/api/encrypt", sess.jar, referer, JSON.stringify({ data: { mediaId, mediaType, tv_slug: tvSlug, source: src }, endpoint: "stream-encrypted", requestToken: sess.requestToken }));
     if (!enc.ok) return null;
     const path = (await enc.json()).url;
-    if (!path) return null;
+    if (!path || cut()) return null;
     const r = await kino.fetch(`${SITE8}${path}&requestToken=${encodeURIComponent(sess.requestToken)}&token=${encodeURIComponent(sess.token)}`, { headers: reqHeaders(sess.jar, referer, false), timeoutMs: 12e3, maxBytes: 65536 });
     if (!r.ok) return null;
     const j = await r.json();
     const url = j && j.data && j.data.stream_url;
-    if (!j.success || typeof url !== "string" || !url.startsWith("http") || url.includes("playback-unavailable")) return null;
+    if (!j.success || typeof url !== "string" || !url.startsWith("http") || url.includes("playback-unavailable") || cut()) return null;
     const probe = await kino.fetch(url, { headers, timeoutMs: 12e3, maxBytes: 4096 });
     return probe.ok ? url : null;
   } catch {
@@ -1489,6 +1493,7 @@ async function resolve9(p) {
     if (!sess) return null;
     const headers = { Referer: SITE8 + "/", Origin: SITE8, "User-Agent": UA7 };
     const urls = await firstPlus(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)), 2e3);
+    sess.done = true;
     const uniq = [...new Set(urls.filter(Boolean))];
     if (!uniq.length) return null;
     const item3 = (url) => ({ url, label: name9, headers, .../m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {} });
@@ -1938,7 +1943,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.8",
+  version: "0.2.9",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2040,7 +2045,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "89ebfd13d8e6f0df0f2766db8d7b0ef5cc1782d6d723e6ad5d26049689bb8303c4a6993fdd6a16736d50b268951cfcb4f66ccfd654a0f478fde588bb27dc400a"
+    value: "0ce74d0cc61a672964c4f802f25e52e88a6622fae2cfbdf8681f00bb3efa97adad3946bfa5379f624996095c3634991e1d3dc1b7da645e3c1a64a10f8b2dfd0f"
   }
 };
 

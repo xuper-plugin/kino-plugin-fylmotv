@@ -85,3 +85,14 @@ test("resolver: sin Kino Resolver instalado, tarjeta con go.installPlugin; insta
   assert.ok(!ok.includes("resolverCard"));
   clearData();
 });
+
+test("Inicio: filas del feed, luego franquicias y al final solo 2 filas en vivo", async () => {
+  const { rowsOf } = await import("../src/ui/section.js");
+  const it = [{ ref: "m:1" }];
+  const data = { rows: [
+    { id: "tv-noticias", items: it }, { id: "tv-deportes", items: it }, { id: "radio-pop", items: it },
+    { id: "home:tendencias", sec: "home", items: it }, { id: "home:4k", sec: "home", items: it },
+    { id: "selecciones:franquicias", sec: "selecciones", tiles: true, items: it },
+  ] };
+  assert.deepEqual(rowsOf(data, "home").map((r) => r.id), ["home:tendencias", "home:4k", "selecciones:franquicias", "tv-noticias", "tv-deportes"]);
+});
