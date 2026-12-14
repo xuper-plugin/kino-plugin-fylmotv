@@ -44,17 +44,36 @@ export async function search(query) {
 }
 export async function details(ref) { return await tmdbDetails(ref); }
 export async function episodes(ref) { return await tmdbEpisodes(ref); }
+async function resolveTvId(id) {
+  // shortcut: sin lookup de catálogo por id; los resolvers derivan del propio id.
+  const provider = String(id).split(":")[0];
+  if (provider === "pluto") return await resolvePluto(id, {});
+  if (provider === "public8934") return await resolvePublicIptv(id, {});
+  return null;
+}
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// Los listados públicos traen duplicados con el mismo nombre y a veces el primero está muerto (p. ej. dos «ESPN», uno sin
+// enlaces): si el canal no da stream, probamos hasta 3 canales del catálogo con exactamente el mismo nombre.
+async function sameNameChannel(ref) {
+  try {
+    await ensureCatalog();
+    const [me] = await kino.catalog.get([ref]);
+    const name = me && me.data && me.data.name;
+    if (!name) return null;
+    const { items } = await kino.catalog.search({ q: `kindtvz ${norm(name)}`, limit: 50 });
+    const twins = items.filter((i) => i.data && i.data.ref !== ref && norm(i.data.name) === norm(name)).slice(0, 3);
+    for (const t of twins) {
+      const s = await resolveTvId(String(t.data.ref).replace(/^tv:/, ""));
+      if (s) return s;
+    }
+  } catch { /* sin catálogo: nada que probar */ }
+  return null;
+}
 export async function resolve(ref) {
   const r = parseRef(ref);
   if (!r) return null;
   if (r.kind === "radio") return await resolveRadio(r.id);
-  if (r.kind === "tv") {
-    // shortcut: sin lookup de catálogo por id; los resolvers derivan del propio id.
-    const provider = r.id.split(":")[0];
-    if (provider === "pluto") return await resolvePluto(r.id, {});
-    if (provider === "public8934") return await resolvePublicIptv(r.id, {});
-    return null;
-  }
+  if (r.kind === "tv") return (await resolveTvId(r.id)) || (await sameNameChannel(ref));
   if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: stream único o null
   return null;
 }

@@ -2221,7 +2221,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.3.1",
+  version: "0.3.2",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2323,7 +2323,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "384bd89bc903b519bd166da8f95d2563b045624a80c2cac67d4a85731853add50e07017e847da9880ddb85a326339be664f5e92c477db24a537889e76dac4701"
+    value: "c7f1add8c4ee8cb394083fa4d2e51c9911a93e3f9b1822dbce1e8cc9098051472d6273b97b71421705f287e1c513a12d058e13d48e84bbe448558dd6fb8fe700"
   }
 };
 
@@ -3921,16 +3921,34 @@ async function details(ref) {
 async function episodes(ref) {
   return await tmdbEpisodes(ref);
 }
+async function resolveTvId(id25) {
+  const provider = String(id25).split(":")[0];
+  if (provider === "pluto") return await resolvePluto(id25, {});
+  if (provider === "public8934") return await resolvePublicIptv(id25, {});
+  return null;
+}
+var norm4 = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+async function sameNameChannel(ref) {
+  try {
+    await ensureCatalog();
+    const [me] = await kino.catalog.get([ref]);
+    const name25 = me && me.data && me.data.name;
+    if (!name25) return null;
+    const { items: items2 } = await kino.catalog.search({ q: `kindtvz ${norm4(name25)}`, limit: 50 });
+    const twins = items2.filter((i) => i.data && i.data.ref !== ref && norm4(i.data.name) === norm4(name25)).slice(0, 3);
+    for (const t of twins) {
+      const s = await resolveTvId(String(t.data.ref).replace(/^tv:/, ""));
+      if (s) return s;
+    }
+  } catch {
+  }
+  return null;
+}
 async function resolve14(ref) {
   const r = parseRef(ref);
   if (!r) return null;
   if (r.kind === "radio") return await resolveRadio(r.id);
-  if (r.kind === "tv") {
-    const provider = r.id.split(":")[0];
-    if (provider === "pluto") return await resolvePluto(r.id, {});
-    if (provider === "public8934") return await resolvePublicIptv(r.id, {});
-    return null;
-  }
+  if (r.kind === "tv") return await resolveTvId(r.id) || await sameNameChannel(ref);
   if (r.kind === "m" || r.kind === "e") return await resolveVod(ref);
   return null;
 }
