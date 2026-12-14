@@ -28,7 +28,7 @@ import { sectionTree, clearTreeCache } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
 import { fourkView } from "./fourk/page.js";
-import { fourkList, fourkDetail, resolve4K } from "./fourk/scraper.js";
+import { fourkList, fourkDetail, resolve4K, mergeFourk } from "./fourk/scraper.js";
 import { ensureColecciones } from "./data/colecciones.js";
 import { coleccionView } from "./ui/coleccion.js";
 import { resolvePluto } from "./live/pluto.js";
@@ -510,12 +510,16 @@ async function resolveLive(ref) {
   return r;
 }
 
-// The 4K list for the state: at most 40 items, only the Item fields; a network failure is a flag, never a throw.
-async function loadFourk(query) {
+const FOURK_CAP = 180; // ~225 bytes a title: the list stays near 40 KB of the screen state's 64 KB
+// Page [page] of the 4K list after [prev] (only the Item fields); a network failure is a flag, never a throw: on a later page the
+// titles already shown stay.
+async function loadFourk(query, page = 1, prev = []) {
   try {
-    const l = await fourkList(query || "");
-    return { fourkItems: (Array.isArray(l) ? l : []).slice(0, 40).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind })), fourkFailed: false };
-  } catch { return { fourkFailed: true }; }
+    const { items, more } = await fourkList(query || "", page);
+    const add = (Array.isArray(items) ? items : []).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind }));
+    const all = mergeFourk(page > 1 ? prev : [], add, FOURK_CAP);
+    return { fourkItems: all, fourkPage: page, fourkMore: !!more && all.length < FOURK_CAP && add.length > 0, fourkFailed: false, fourkMoreFailed: false };
+  } catch { return page > 1 ? { fourkMoreFailed: true } : { fourkFailed: true, fourkMore: false }; }
 }
 
 export async function resolve(ref) {
@@ -525,6 +529,7 @@ export async function resolve(ref) {
   if (/^(tv|radio):/.test(s)) return resolveLive(s);
   if (s.startsWith("4k:")) {
     const r = await resolve4K(s);
+    if (r && r.downloadOnly) throw kino.error("unavailable", "4k copy is download-only: " + s, { userMessage: isEs() ? "Esta copia solo se puede descargar, no ver en línea. Elige otra copia." : "This copy can only be downloaded, not streamed. Pick another copy." });
     if (!r) throw kino.error("unavailable", "no 4k stream for " + s, { userMessage: isEs() ? "Esta copia 4K no está disponible ahora." : "This 4K copy is not available right now." });
     return r;
   }
@@ -900,11 +905,12 @@ export async function screenEvent(ev) {
       case "fourkTick": return { state: await loadFourk(ev && ev.state && ev.state.fourkQuery) };
       case "fourkSearch": { const q = String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(); return { state: { fourkQuery: q, ...(await loadFourk(q)) } }; }
       case "fourkClear": return { state: { fourkQuery: "", ...(await loadFourk("")) } };
+      case "fourkMore": { const st = (ev && ev.state) || {}; return { state: await loadFourk(st.fourkQuery, (Number(st.fourkPage) || 1) + 1, Array.isArray(st.fourkItems) ? st.fourkItems : []) }; }
       case "fourkOpen":
         try {
           const d = await fourkDetail(String(ev && ev.arg));
           if (!d || !Array.isArray(d.items) || !d.items.length) return { state: { fourkDetailFailed: true } };
-          return { state: { fourkDetail: { title: d.title, kind: d.kind, poster: d.poster, items: d.items.slice(0, 60).map((i) => ({ ref: i.ref, label: i.label })) }, fourkDetailFailed: false } };
+          return { state: { fourkDetail: { title: d.title, kind: d.kind, poster: d.poster, items: d.items.slice(0, 60).map((i) => ({ ref: i.ref, label: i.label, stream: typeof i.stream === "boolean" ? i.stream : null })) }, fourkDetailFailed: false } };
         } catch { return { state: { fourkDetailFailed: true } }; }
       case "fourkBack": return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:

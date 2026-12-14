@@ -45,6 +45,16 @@ test("4k: detail has one go.play row per copy (best resolution, then lightest), 
   assert.equal(t.onBack, "fourkBack");
 });
 
+test("4k: copies that play go first; a download-only copy is marked and does not play", () => {
+  const d = { title: "Peli", kind: "m", poster: "p", items: [{ ref: "4k:g", label: "2160p · 70 GB", stream: false }, { ref: "4k:r", label: "1080p · 9 GB", stream: true }, { ref: "4k:u", label: "2160p · 20 GB", stream: null }] };
+  const t = view({ fourkDetail: d });
+  const rows = find(t, (n) => n.type === "ListTile");
+  assert.deepEqual(rows.map((n) => n.key && n.subtitle), ["9 GB", "20 GB", "70 GB · Solo descarga"]);
+  assert.deepEqual(rows.map((n) => !!n.onTap), [true, true, false]);
+  assert.equal(rows[2].leading.name, "download");
+  assert.ok(texts(t).some((x) => /Solo descarga/.test(x)));
+});
+
 test("4k: a series lists its episodes in order, \"T1 E2\" over the copy", () => {
   const d = { title: "Dark", kind: "s", poster: "p", items: [{ ref: "4k:2", label: "T1 E2 · 2160p · SDR · 9 GB" }, { ref: "4k:1", label: "T1 E1 · 2160p · SDR · 8 GB" }] };
   const rows = find(view({ fourkDetail: d }), (n) => n.type === "ListTile");
@@ -60,11 +70,35 @@ test("4k: its own bar, no section pills: an arrow home, and an X that closes a s
   assert.ok(texts(s).includes("Resultados para «dune»"));
 });
 
+test("4k: «Cargar más» while the site has more, «Reintentar» after a failed page", () => {
+  const items = [{ id: "a", title: "A", year: 2020, poster: "p", url: "https://x/a", kind: "m" }];
+  const btn = (s) => find(view(s), (n) => n.key === "fourkMoreBtn")[0];
+  assert.equal(btn({ fourkItems: items }), undefined);
+  assert.deepEqual([btn({ fourkItems: items, fourkMore: true }).labelText, btn({ fourkItems: items, fourkMore: true }).onPressed], ["Cargar más", "fourkMore"]);
+  assert.equal(btn({ fourkItems: items, fourkMore: true, fourkMoreFailed: true }).labelText, "Reintentar");
+});
+
+test("4k: fourkMore loads the next page after the titles on show", async () => {
+  const card = (s) => `<a href="/${s}/" class="movie-card"><img src="https://i/${s}.jpg"><h3 class="movie-card-title">${s}</h3><p class="movie-card-meta">2024</p></a>`;
+  const urls = [];
+  globalThis.kino = { storage: { get: () => undefined, set() {} }, log() {}, error: (c, m) => Object.assign(new Error(m), { code: c }),
+    fetch: async (u) => { urls.push(u); const body = u.includes("domains.json") ? JSON.stringify({ "4khdhub": "https://4khdhub.one" }) : card("b") + card("c") + '<a class="pagination-next">';
+      return { ok: true, status: 200, text: () => body, json: () => JSON.parse(body) }; } };
+  const { screenEvent } = await import("../src/plugin.js");
+  const prev = [{ id: "b", title: "b", year: 2024, poster: "https://i/b.jpg", url: "https://4khdhub.one/b/", kind: "m" }];
+  const out = await screenEvent({ name: "fourkMore", state: { fourkQuery: "x", fourkPage: 1, fourkItems: prev } });
+  assert.ok(urls.includes("https://4khdhub.one/page/2/?s=x"));
+  assert.deepEqual(out.state.fourkItems.map((i) => i.title), ["b", "c"]);
+  assert.deepEqual([out.state.fourkPage, out.state.fourkMore], [2, true]);
+  globalThis.kino.fetch = async () => { throw new Error("net"); };
+  assert.deepEqual((await screenEvent({ name: "fourkMore", state: { fourkPage: 2, fourkItems: prev } })).state, { fourkMoreFailed: true });
+});
+
 for (const device of ["phone", "tv"]) {
   test(`4k ${device}: the list, the detail and a failed detail are valid trees with no drops`, () => {
     const items = [1, 2].map((i) => ({ id: "i" + i, title: "T" + i, year: 2020, poster: "https://x/p" + i + ".jpg", url: "https://x/" + i, kind: "m" }));
-    const d = { title: "Peli", kind: "m", poster: "https://x/p.jpg", items: [{ ref: "4k:https://a", label: "2160p · DV HDR · 20 GB" }] };
-    for (const state of [{}, { fourkItems: items }, { fourkItems: items, fourkQuery: "x" }, { fourkDetail: d }, { fourkDetailFailed: true }]) {
+    const d = { title: "Peli", kind: "m", poster: "https://x/p.jpg", items: [{ ref: "4k:https://a", label: "2160p · DV HDR · 20 GB", stream: true }, { ref: "4k:https://b", label: "2160p · 70 GB", stream: false }] };
+    for (const state of [{}, { fourkItems: items }, { fourkItems: items, fourkQuery: "x", fourkMore: true }, { fourkItems: items, fourkMore: true, fourkMoreFailed: true }, { fourkDetail: d }, { fourkDetailFailed: true }]) {
       const r = checkScreenTree(fourkView({ state, device }), "es", undefined, { apiVersion: 35 });
       assert.deepEqual(r.dropped, [], JSON.stringify(state));
     }

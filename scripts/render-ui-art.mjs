@@ -2,7 +2,7 @@
 //   SCRIM_DOWN   1024 x 64   vertical ramp, transparent at the top to #0B0A10 at the bottom (phone hero, TV rows)
 //   SCRIM_TOP    1024 x 64     vertical ramp, #0B0A10 (0.88) at the top to transparent at the bottom (TV: behind the top nav)
 //   SCRIM_RIGHT  64 x 256    horizontal ramp, #0B0A10 at the left to transparent at the right (TV backdrop)
-//   NUMBERS      "1" to "10" outlined digits (outline #6E6690, fill #0B0A10), for the Top 10
+//   NUMBERS      "1" to "10" outlined digits (outline #10BD8E, fill #0B0A10), for the Top 10
 // Node built-ins only (zlib). Run `node scripts/render-ui-art.mjs` to rewrite src/ui/art.js; the test compares it with this output.
 // The scrims are wide (or tall) on purpose: Kino's Image has `cover` and `contain` but no stretch, and a ramp whose lines are all
 // the same looks the same however `cover` crops it, so it fills any box.
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const BG = [0x0b, 0x0a, 0x10];
-const OUTLINE = [0x6e, 0x66, 0x90];
+const OUTLINE = [0x10, 0xbd, 0x8e]; // the plugin's accent green
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };

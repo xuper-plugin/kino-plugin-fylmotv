@@ -28,12 +28,14 @@ function parts(label) {
     ep: /^T(\d+) E(\d+)/.exec(label) };
 }
 
-// series: by season and episode; movies: the best resolution first and, within it, the lightest copy (it starts sooner, plays on more devices)
+// series: by season and episode; movies: the copies that play first (then unknown, then download-only), the best resolution and,
+// within it, the lightest copy (it starts sooner, plays on more devices)
+const playRank = (it) => (it.stream === true ? 0 : it.stream === false ? 2 : 1);
 function ordered(items, series) {
   const xs = items.map((it, i) => ({ it, i, p: parts(it.label) }));
   xs.sort(series
     ? (a, b) => (a.p.ep && b.p.ep ? (+a.p.ep[1] - +b.p.ep[1]) || (+a.p.ep[2] - +b.p.ep[2]) : 0) || a.i - b.i
-    : (a, b) => (b.p.res - a.p.res) || (a.p.bytes - b.p.bytes) || a.i - b.i);
+    : (a, b) => (playRank(a.it) - playRank(b.it)) || (b.p.res - a.p.res) || (a.p.bytes - b.p.bytes) || a.i - b.i);
   return xs;
 }
 
@@ -52,11 +54,15 @@ function detail(d, failed) {
     const [title, ...rest] = series ? String(it.label).split(" · ") : [p.head, p.size];
     const sub = rest.filter(Boolean).join(" · ");
     const res = p.res >= 2160 ? "4K" : p.res ? p.res + "p" : "";
-    return { type: "ListTile", key: "fourkPlay-" + i, ...twin(title, title, "title"), ...(sub ? twin(sub, sub, "subtitle") : {}),
-      leading: { type: "Icon", key: "fourkPlayI-" + i, name: "play", color: "primary" },
+    // download-only (only Google's link, which a player cannot stream): shown, never played
+    const dl = it.stream === false;
+    const subEs = [sub, dl ? "Solo descarga" : ""].filter(Boolean).join(" · "), subEn = [sub, dl ? "Download only" : ""].filter(Boolean).join(" · ");
+    return { type: "ListTile", key: "fourkPlay-" + i, ...twin(title, title, "title"), ...(subEs ? { subtitle: subEs, subtitleEn: subEn } : {}),
+      leading: { type: "Icon", key: "fourkPlayI-" + i, name: dl ? "download" : "play", color: dl ? "muted" : "primary" },
       ...(res ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin(res, res) } } : {}),
-      onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug(it.ref), title: d.title + " · " + it.label } } } };
+      ...(dl ? {} : { onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug(it.ref), title: d.title + " · " + it.label } } } }) };
   });
+  const someDl = rows.some(({ it }) => it.stream === false);
   return [
     { type: "Row", key: "fourkHead", gap: 16, crossAxisAlignment: "start", children: [
       { type: "Image", key: "fourkDetailImg", url: d.poster || undefined, w: 120, aspect: "2:3", fit: "cover", radius: "medium", alt: d.title, altEn: d.title,
@@ -68,8 +74,10 @@ function detail(d, failed) {
       ] },
     ] },
     { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
-    ...(series ? [] : [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
-      ...twin("Las copias más livianas cargan antes y funcionan en más equipos.", "Lighter copies start sooner and play on more devices.") }]),
+    ...(someDl ? [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
+      ...twin("Las copias marcadas «Solo descarga» no se pueden ver en línea: elige una con ▶.", "Copies marked “Download only” cannot be streamed: pick one with ▶.") }]
+      : series ? [] : [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
+        ...twin("Las copias más livianas cargan antes y funcionan en más equipos.", "Lighter copies start sooner and play on more devices.") }]),
     { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles },
   ];
 }
@@ -86,7 +94,10 @@ function list(state, tv) {
   const body = !Array.isArray(items)
     ? [state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando…", "Loading…")]
     : !items.length ? [msg("fourkNone", "Sin resultados.", "No results.")]
-      : [{ type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, children: items.map(card) }];
+      : [{ type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, children: items.map(card) },
+        ...(state.fourkMoreFailed ? [msg("fourkMoreErr", "No pudimos cargar más títulos.", "We could not load more titles.")] : []),
+        ...(state.fourkMore || state.fourkMoreFailed ? [{ type: "Button", key: "fourkMoreBtn", variant: "secondary",
+          ...twin(state.fourkMoreFailed ? "Reintentar" : "Cargar más", state.fourkMoreFailed ? "Retry" : "Load more", "labelText"), onPressed: "fourkMore" }] : [])];
   return [search, ...head, ...body];
 }
 
