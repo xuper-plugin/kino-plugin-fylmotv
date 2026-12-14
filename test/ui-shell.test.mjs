@@ -92,7 +92,7 @@ test("phone immersive: Kino's bar and Close are Kino's, the pill and Search clea
   assert.ok(!pill.onTap && !all.some((n) => n.key === "menuPill"), "no menu pill");
   assert.ok(pos(pill).top >= INSETS.top + 8);
   assert.ok(pos(pill).left >= INSETS.left + 8);
-  assert.ok(pill.type === "Image" && pill.url === wordmark(), "the wordmark is the header logo");
+  assert.ok(pill.radius && nodes(pill).some((n) => n.type === "Image" && n.url === wordmark()), "the wordmark is the rounded header logo");
   const holder = all.find((n) => n.key === "searchHolder");
   assert.ok(holder && nodes(holder).some((n) => n.key === "searchButton" && n.onPressed.go.searchScreen === true), "Search");
   assert.ok(pos(holder).right >= INSETS.right + 56, "left of Kino's Close");
