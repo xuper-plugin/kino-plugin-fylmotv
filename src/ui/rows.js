@@ -6,8 +6,19 @@ import { numberArt } from "./brand.js";
 import { snap } from "./shell.js";
 import { channelRail } from "../live/card.js";
 import { readLivePreview, liveCards } from "../live/live.js";
+import { readColecciones } from "../data/colecciones.js";
 
 export const TOP_N = 10;
+
+/** The "Colecciones" block: a heading and a sideways scroll of tiles (the collection's poster, its name below); a tap opens "col.<id>". */
+function coleccionesNode(cols) {
+  const tile = (c) => ({ type: "Column", key: "col-" + slug(c.id), gap: 4, w: 120, onTap: "col." + slug(c.id), children: [
+    { type: "Image", key: "colPoster-" + slug(c.id), url: c.poster, aspect: "2:3", fit: "cover", h: 160, radius: "medium", alt: c.title, altEn: c.titleEn || c.title },
+    { type: "Text", key: "colName-" + slug(c.id), style: "caption", maxLines: 2, ...twin(c.title, c.titleEn || c.title) }] });
+  return { type: "Column", key: "colecciones", gap: 8, children: [
+    heading("coleccionesTitle", "Colecciones", "Collections"),
+    { type: "SingleChildScrollView", key: "coleccionesRow", direction: "horizontal", gap: 12, children: cols.map(tile) }] };
+}
 const MOODS = [[13, "Para reír", "To laugh"], [10, "Adrenalina", "Adrenaline"], [19, "Miedo", "Fear"], [22, "Romance", "Romance"],
   [17, "Fantasía", "Fantasy"], [23, "Ciencia ficción", "Sci-fi"]];
 const MOOD_ROLES = ["primaryContainer", "surfaceVariant", "primaryContainer", "surfaceVariant", "primaryContainer", "surfaceVariant"];
@@ -111,6 +122,8 @@ export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen =
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
   if (top.length) out.push(top10Node(top, { ...(topH ? { h: topH } : {}), focus }));
   if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);
+  const cols = (readColecciones() || []).filter((c) => c.poster);
+  if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));
   if (!(data && data.noMoods)) out.push(moodsNode({ row: moodsRow }));

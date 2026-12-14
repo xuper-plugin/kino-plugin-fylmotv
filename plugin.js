@@ -1296,7 +1296,7 @@ var navSection = (name) => {
   const m = typeof name === "string" ? NAV_RE.exec(name) : null;
   return m ? m[1] : null;
 };
-var isSection = (id) => id === "menu" || id !== "explore" && SECTIONS.some((s) => s.id === id);
+var isSection = (id) => id === "menu" || id === "col" || id !== "explore" && SECTIONS.some((s) => s.id === id);
 var searchGo = (c) => {
   let ready2 = true;
   try {
@@ -1574,8 +1574,35 @@ async function ensureLivePreview() {
 var readLivePreview = () => preview;
 var liveCards = (list) => (Array.isArray(list) ? list : []).map(card);
 
+// src/data/colecciones.js
+var URL2 = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/colecciones.json.gz";
+var mem2 = null;
+async function ensureColecciones() {
+  if (mem2) return mem2;
+  try {
+    const r = await kino.fetch(URL2, { timeoutMs: 8e3 });
+    if (!r || !r.ok) return mem2;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.collections)) mem2 = d.collections.filter((c) => c && c.id && Array.isArray(c.items));
+  } catch {
+  }
+  return mem2;
+}
+var readColecciones = () => mem2;
+var findColeccion = (id) => (mem2 || []).find((c) => c.id === id) || null;
+
 // src/ui/rows.js
 var TOP_N = 10;
+function coleccionesNode(cols) {
+  const tile = (c) => ({ type: "Column", key: "col-" + slug2(c.id), gap: 4, w: 120, onTap: "col." + slug2(c.id), children: [
+    { type: "Image", key: "colPoster-" + slug2(c.id), url: c.poster, aspect: "2:3", fit: "cover", h: 160, radius: "medium", alt: c.title, altEn: c.titleEn || c.title },
+    { type: "Text", key: "colName-" + slug2(c.id), style: "caption", maxLines: 2, ...twin4(c.title, c.titleEn || c.title) }
+  ] });
+  return { type: "Column", key: "colecciones", gap: 8, children: [
+    heading("coleccionesTitle", "Colecciones", "Collections"),
+    { type: "SingleChildScrollView", key: "coleccionesRow", direction: "horizontal", gap: 12, children: cols.map(tile) }
+  ] };
+}
 var MOODS = [
   [13, "Para re\xEDr", "To laugh"],
   [10, "Adrenalina", "Adrenaline"],
@@ -1666,6 +1693,8 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false 
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
   if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
   if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);
+  const cols = (readColecciones() || []).filter((c) => c.poster);
+  if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));
   if (!(data && data.noMoods)) out.push(moodsNode({ row: moodsRow }));
@@ -3296,6 +3325,24 @@ function liveView(ctx, section2) {
   return shell(ctx, { section: section2, body, root: loaded || state.liveFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: LIVE_TICK } } });
 }
 
+// src/ui/coleccion.js
+var COL_TICK = "colTick";
+var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+function coleccionView(ctx) {
+  const state = ctx && ctx.state || {};
+  const col = findColeccion(state.col);
+  const tv = ctx && ctx.device === "tv";
+  const c = caps(ctx);
+  const msg = (es, en) => [{ type: "Text", key: "colMsg", style: "p", color: "muted", ...twin8(es, en) }];
+  const content = col ? [{ type: "titleGrid", key: "colGrid", items: col.items, columns: tv ? 6 : 3, flex: 1, done: true }] : state.colFailed ? msg("No encontramos esta colecci\xF3n.", "We could not find this collection.") : msg("Cargando\u2026", "Loading\u2026");
+  const body = { type: "Column", key: "colPage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
+    ...tv ? [] : [navChips("col")],
+    ...col ? [{ type: "Text", key: "colTitle", style: "h4", bold: true, ...twin8(col.title, col.titleEn || col.title) }] : [],
+    ...content
+  ] };
+  return shell(ctx, { section: "col", body, root: col || state.colFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: COL_TICK } } });
+}
+
 // src/live/pluto.js
 var BOOT = "https://boot.pluto.tv/v4/start?appName=web&appVersion=9.1.0&deviceVersion=122.0.0&deviceModel=web&deviceMake=chrome&deviceType=web&clientModelNumber=1.0.0";
 var STITCHER = "https://cfd-v4-service-channel-stitcher-use1-1.prd.pluto.tv";
@@ -3432,7 +3479,7 @@ var ICONS = {
   explore: "filter_list",
   seen: "bookmark"
 };
-var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin9 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var fromOf = (state) => state && typeof state.from === "string" && SECTIONS.some((s) => s.id === state.from && s.id !== "menu") ? state.from : "home";
 function menuView(ctx) {
   const c = caps(ctx);
@@ -3441,12 +3488,12 @@ function menuView(ctx) {
     type: "ListTile",
     key,
     leading: { type: "Icon", key: key + "-icon", name: icon },
-    ...twin8(es, en, "title"),
+    ...twin9(es, en, "title"),
     onTap,
     ...here ? { trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}
   });
   const body = { type: "SingleChildScrollView", key: "menu", flex: 1, padding: { top: 0, bottom: 0, start: sp(8 + c.insets.left), end: sp(8 + c.insets.right) }, children: [
-    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin8("Men\xFA", "Menu") },
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin9("Men\xFA", "Menu") },
     ...SECTIONS.map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
     tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
   ] };
@@ -3715,6 +3762,7 @@ async function home() {
   if (!isSupporter()) return [];
   await homeStep();
   await ensureLivePreview();
+  await ensureColecciones();
   const B = stored("buckets", {});
   const M = recentBucket(B, "m"), S = recentBucket(B, "s");
   if (!M[0].length && !M[1].length && !S[0].length && !S[1].length) return [];
@@ -4150,6 +4198,7 @@ async function catalogView(c, settings) {
   const section2 = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section2 === "menu") return menuView(c);
   if (section2 === "tv" || section2 === "radio") return liveView(c, section2);
+  if (section2 === "col") return coleccionView(c);
   const data = readHome2();
   const st = c.state || {};
   const stale = data && !st.homeLoad && !st.homeFailed && !st.importing && homeStale();
@@ -4399,6 +4448,7 @@ async function screenEvent(ev) {
       case HOME_TICK:
         try {
           await ensureLivePreview();
+          await ensureColecciones();
           await loadHome();
           return { state: { homeLoad: false, homeFailed: false } };
         } catch (e) {
@@ -4414,6 +4464,8 @@ async function screenEvent(ev) {
         const kind = ev && ev.state && ev.state.section === "radio" ? "radio" : "tv";
         return { state: { liveFailed: !await ensureLive(kind), liveAt: Date.now() } };
       }
+      case "colTick":
+        return { state: { colFailed: !await ensureColecciones() } };
       case "liveSearch":
         return { state: { liveQuery: String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
       case "liveClear":
@@ -4421,6 +4473,10 @@ async function screenEvent(ev) {
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) {
+          await ensureColecciones();
+          return { state: { section: "col", col: name.slice(4), colFailed: false } };
+        }
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);
           const out = await navigate(ev, sec);

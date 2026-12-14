@@ -38,7 +38,7 @@ const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|cat\.[1-5]|kind\.[ms])$/;
 export const navSection = (name) => { const m = typeof name === "string" ? NAV_RE.exec(name) : null; return m ? m[1] : null; };
 
 /** Whether [id] is a section a screen can be on: the menu's destinations and the menu (Explorar is a route of its own). */
-export const isSection = (id) => id === "menu" || (id !== "explore" && SECTIONS.some((s) => s.id === id));
+export const isSection = (id) => id === "menu" || id === "col" || (id !== "explore" && SECTIONS.some((s) => s.id === id));
 
 /**
  * Kino's search: with `searchHere` (additive in apiVersion 35) `go.search` with an empty `q` opens it narrowed to this plugin with an

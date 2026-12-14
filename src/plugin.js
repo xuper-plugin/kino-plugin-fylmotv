@@ -27,6 +27,8 @@ import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
 import { sectionTree } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
+import { ensureColecciones } from "./data/colecciones.js";
+import { coleccionView } from "./ui/coleccion.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
 import { resolveRadio } from "./live/tunein.js";
@@ -141,6 +143,7 @@ export async function home() {
   if (!isSupporter()) return [];
   await homeStep();
   await ensureLivePreview();
+  await ensureColecciones();
   const B = stored("buckets", {});
   const M = recentBucket(B, "m"), S = recentBucket(B, "s");
   if (!M[0].length && !M[1].length && !S[0].length && !S[1].length) return [];
@@ -622,6 +625,7 @@ async function catalogView(c, settings) {
   const section = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section === "menu") return menuView(c);
   if (section === "tv" || section === "radio") return liveView(c, section);
+  if (section === "col") return coleccionView(c);
   const data = readHome();
   // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
   // (not after a failed read: its Retry banner is there)
@@ -858,7 +862,7 @@ export async function screenEvent(ev) {
       case "close_screen":
         return { close: true };
       case HOME_TICK:
-        try { await ensureLivePreview(); await loadHome(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
+        try { await ensureLivePreview(); await ensureColecciones(); await loadHome(); return { state: { homeLoad: false, homeFailed: false } }; } catch (e) {
           try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
           return { state: { homeLoad: false, homeFailed: true } };
         }
@@ -868,11 +872,16 @@ export async function screenEvent(ev) {
         const kind = ev && ev.state && ev.state.section === "radio" ? "radio" : "tv";
         return { state: { liveFailed: !(await ensureLive(kind)), liveAt: Date.now() } };
       }
+      case "colTick": return { state: { colFailed: !(await ensureColecciones()) } };
       case "liveSearch": return { state: { liveQuery: String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
       case "liveClear": return { state: { liveQuery: "", liveCat: "" } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) { // a collection's page; its tile's id is slug()ed, so match by that
+          await ensureColecciones();
+          return { state: { section: "col", col: name.slice(4), colFailed: false } };
+        }
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);
           const out = await navigate(ev, sec);
