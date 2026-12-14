@@ -58,8 +58,33 @@ function leadingZeroBits(words) {
   return bits;
 }
 
-function solvePow(challenge, difficulty) {
+function solvePowJs(challenge, difficulty) {
   for (let i = 0; i < 20000000; i++) if (leadingZeroBits(sha256Words(challenge + i)) >= difficulty) return String(i);
+  return null;
+}
+
+const hexZeroBits = (hex) => {
+  let bits = 0;
+  for (let i = 0; i < hex.length; i++) {
+    const d = parseInt(hex[i], 16);
+    if (d) return bits + Math.clz32(d) - 28;
+    bits += 4;
+  }
+  return bits;
+};
+
+// Native PoW (Kino 0.9.95 sha256-ctr): block j = SHA-256(challenge || String(k) || "000" || chr(0x20 + j)), 95 printable
+// nonces per call. The pure-JS loop blocks QuickJS for ~45 s on a phone; mapple accepts any printable nonce.
+export function solvePow(challenge, difficulty) {
+  const c = typeof kino !== "undefined" && kino.crypto;
+  if (!c || typeof c.xor !== "function" || challenge.length < 1 || challenge.length > 64) return solvePowJs(challenge, difficulty);
+  const N = 95, zeros = "00".repeat(32 * N);
+  try {
+    for (let k = 0; k < 200000; k++) {
+      const out = c.encrypt("sha256-ctr", { key: challenge, iv: String(k), data: zeros, inputEncoding: "hex", outputEncoding: "hex", counter: { bytes: 4, start: 0x30303020 } });
+      for (let j = 0; j < N; j++) if (hexZeroBits(out.slice(j * 64, j * 64 + 64)) >= difficulty) return `${k}000${String.fromCharCode(0x20 + j)}`;
+    }
+  } catch { return solvePowJs(challenge, difficulty); }
   return null;
 }
 

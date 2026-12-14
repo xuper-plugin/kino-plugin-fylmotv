@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { resolve, sha256Words } from "../src/vod/sources/mapple.js";
+import { resolve, sha256Words, solvePow } from "../src/vod/sources/mapple.js";
 
 const S = "https://mapple.fun";
 const res = (body, headers = {}) => ({ ok: true, status: 200, url: "", headers, text: async () => JSON.stringify(body), json: async () => body });
@@ -68,4 +68,24 @@ test("mapple: sin resultado -> null", async () => {
   globalThis.kino = { fetch: async () => { throw new Error("boom"); } };
   assert.equal(await resolve({ kind: "movie", id: 3 }), null);
   assert.equal(await resolve({ kind: "live", id: 4 }), null);
+});
+
+test("mapple: PoW nativo (sha256-ctr) da un nonce que cumple SHA-256(challenge+nonce)", () => {
+  const prev = globalThis.kino;
+  // as Kino's sha256-ctr: block i = SHA-256(key || iv || uint32be(start + i))
+  const encrypt = (alg, o) => {
+    let out = "";
+    for (let i = 0; i < o.data.length / 64; i++) {
+      const ctr = Buffer.alloc(4); ctr.writeUInt32BE(o.counter.start + i);
+      out += createHash("sha256").update(Buffer.concat([Buffer.from(o.key), Buffer.from(o.iv), ctr])).digest("hex");
+    }
+    return out;
+  };
+  globalThis.kino = { crypto: { xor: () => "", encrypt } };
+  try {
+    const ch = "fa501c603d8a8c3eef9303f361da9087cdb23434771b20a6dd832829ee376971";
+    const nonce = solvePow(ch, 12);
+    const h = createHash("sha256").update(ch + nonce).digest();
+    assert.ok(h[0] === 0 && h[1] < 16, `nonce ${JSON.stringify(nonce)} no cumple`);
+  } finally { globalThis.kino = prev; }
 });

@@ -1229,7 +1229,8 @@ __export(mapple_exports, {
   kinds: () => kinds9,
   name: () => name9,
   resolve: () => resolve9,
-  sha256Words: () => sha256Words
+  sha256Words: () => sha256Words,
+  solvePow: () => solvePow
 });
 var SITE8 = "https://mapple.fun";
 var UA7 = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -1355,8 +1356,31 @@ function leadingZeroBits(words) {
   }
   return bits;
 }
-function solvePow(challenge, difficulty) {
+function solvePowJs(challenge, difficulty) {
   for (let i = 0; i < 2e7; i++) if (leadingZeroBits(sha256Words(challenge + i)) >= difficulty) return String(i);
+  return null;
+}
+var hexZeroBits = (hex) => {
+  let bits = 0;
+  for (let i = 0; i < hex.length; i++) {
+    const d = parseInt(hex[i], 16);
+    if (d) return bits + Math.clz32(d) - 28;
+    bits += 4;
+  }
+  return bits;
+};
+function solvePow(challenge, difficulty) {
+  const c = typeof kino !== "undefined" && kino.crypto;
+  if (!c || typeof c.xor !== "function" || challenge.length < 1 || challenge.length > 64) return solvePowJs(challenge, difficulty);
+  const N = 95, zeros = "00".repeat(32 * N);
+  try {
+    for (let k = 0; k < 2e5; k++) {
+      const out = c.encrypt("sha256-ctr", { key: challenge, iv: String(k), data: zeros, inputEncoding: "hex", outputEncoding: "hex", counter: { bytes: 4, start: 808464416 } });
+      for (let j = 0; j < N; j++) if (hexZeroBits(out.slice(j * 64, j * 64 + 64)) >= difficulty) return `${k}000${String.fromCharCode(32 + j)}`;
+    }
+  } catch {
+    return solvePowJs(challenge, difficulty);
+  }
   return null;
 }
 function mergeCookies(jar, res) {
@@ -1889,7 +1913,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.3",
+  version: "0.2.4",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -1991,7 +2015,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "aede066d8d96f92740bd1642fd5a13788f77b5f5c3253de5491a04458830b806ac87445a5a1c45b829e4d735425840111d9e52d843d947172f8d4d6a3adfdf01"
+    value: "a7ac90dea692f69e11acdb9189abdc7e0181cbe7464e7b7c08c4da72cae59626d36dbdc4887f57ca89add43410460fa5e9307dfbbb48372fea7c7bd0af00860d"
   }
 };
 
