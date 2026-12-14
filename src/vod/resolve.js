@@ -75,7 +75,7 @@ function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop, graceMs
 
 /** ref (m:<tmdb> | e:<tmdb>:<s>:<e>) -> best stream with the rest as alternatives, or null. Never throws. */
 export async function resolveVod(ref, sources = SOURCES, opts = {}) {
-  abort.on = false;
+  abort.on = false; abort.noCapture = false;
   try { return await pickVod(ref, sources, opts); } finally { abort.on = true; } // see abort.js
 }
 
@@ -86,12 +86,14 @@ async function pickVod(ref, sources, opts) {
     ? { kind: "movie", id: r.id }
     : { kind: "episode", id: r.id, season: r.season, episode: r.episode };
   const usable = sources.filter((s) => s.kinds.includes(parsed.kind));
+  abort.noCapture = true;
   let streams = await collectFast(usable.filter((s) => !s.slow), parsed, {
     concurrency: opts.concurrency ?? CONCURRENCY,
     deadlineMs: opts.deadlineMs ?? DEADLINE_MS,
     earlyStop: opts.earlyStop ?? EARLY_STOP,
     graceMs: opts.graceMs ?? GRACE_MS,
   });
+  abort.noCapture = false;
   if (!streams.length) {
     for (const src of usable.filter((s) => s.slow)) { // expensive: one at a time, first hit wins
       const s = await run(src, parsed);

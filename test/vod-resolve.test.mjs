@@ -186,3 +186,12 @@ test("agregador: al decidir, las fuentes abandonadas dejan de llamar al resolver
   await sleep(1000); // without the abort the loop keeps calling (~10 more here)
   assert.equal(calls, before, `la fuente abandonada siguió: ${calls - before} llamadas más`);
 });
+
+test("agregador: en la fase rápida no se intenta captura WebView (Kino tiraría el play-ahead)", async () => {
+  let captures = 0;
+  globalThis.kino = { sleep, plugins: { call: async () => ({ streams: [] }) }, browser: { capture: async () => { captures++; return { media: [] }; } } };
+  const embed = { id: "embed", kinds: ["movie"], resolve: () => viaResolver("https://e/x") };
+  const r = await resolveVod("m:1", [embed, fake("a", async () => { await sleep(50); return { url: "https://a/x.m3u8" }; })], { graceMs: 100, verify: false });
+  assert.equal(r.url, "https://a/x.m3u8");
+  assert.equal(captures, 0);
+});

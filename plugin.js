@@ -795,7 +795,7 @@ __export(frembed_exports, {
 });
 
 // src/vod/abort.js
-var abort = { on: false };
+var abort = { on: false, noCapture: false };
 
 // src/vod/door.js
 var RESOLVER2 = "resolver";
@@ -842,7 +842,7 @@ async function viaResolver(embedUrl, { referer, label } = {}) {
   let streams = res && Array.isArray(res.streams) ? res.streams.filter((x) => x && x.url && x.kind !== "bytes") : [];
   const subtitles = res && Array.isArray(res.subtitles) ? res.subtitles.filter((x) => x && x.lang && x.url) : [];
   if (abort.on) return null;
-  if (!streams.length && !(res && res.error === "dead")) streams = await captureStreams(embedUrl, referer);
+  if (!streams.length && !(res && res.error === "dead") && !abort.noCapture) streams = await captureStreams(embedUrl, referer);
   const s = pickBest(streams);
   if (!s) return null;
   const headers = headersOf2(s, referer);
@@ -1938,7 +1938,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.7",
+  version: "0.2.8",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2040,7 +2040,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "c2d83d7ce6dbd9582fb4c2616006e6f1a42d90e05ea17a05755d60a3244232bfa34e8e030ac4adbf5ceaa93e5b510182729182121af1bee8034d756da2c3c305"
+    value: "89ebfd13d8e6f0df0f2766db8d7b0ef5cc1782d6d723e6ad5d26049689bb8303c4a6993fdd6a16736d50b268951cfcb4f66ccfd654a0f478fde588bb27dc400a"
   }
 };
 
@@ -3543,6 +3543,7 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop, grace
 }
 async function resolveVod(ref, sources = SOURCES2, opts = {}) {
   abort.on = false;
+  abort.noCapture = false;
   try {
     return await pickVod(ref, sources, opts);
   } finally {
@@ -3554,12 +3555,14 @@ async function pickVod(ref, sources, opts) {
   if (!r || r.kind !== "m" && r.kind !== "e") return null;
   const parsed = r.kind === "m" ? { kind: "movie", id: r.id } : { kind: "episode", id: r.id, season: r.season, episode: r.episode };
   const usable = sources.filter((s) => s.kinds.includes(parsed.kind));
+  abort.noCapture = true;
   let streams = await collectFast(usable.filter((s) => !s.slow), parsed, {
     concurrency: opts.concurrency ?? CONCURRENCY2,
     deadlineMs: opts.deadlineMs ?? DEADLINE_MS2,
     earlyStop: opts.earlyStop ?? EARLY_STOP,
     graceMs: opts.graceMs ?? GRACE_MS
   });
+  abort.noCapture = false;
   if (!streams.length) {
     for (const src of usable.filter((s) => s.slow)) {
       const s = await run3(src, parsed);

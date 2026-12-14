@@ -49,7 +49,7 @@ export async function viaResolver(embedUrl, { referer, label } = {}) {
   const subtitles = res && Array.isArray(res.subtitles) ? res.subtitles.filter((x) => x && x.lang && x.url) : [];
   // A player the resolver read as gone (deleted/blocked) has nothing a capture could find either.
   if (abort.on) return null;
-  if (!streams.length && !(res && res.error === "dead")) streams = await captureStreams(embedUrl, referer);
+  if (!streams.length && !(res && res.error === "dead") && !abort.noCapture) streams = await captureStreams(embedUrl, referer);
   const s = pickBest(streams);
   if (!s) return null;
   const headers = headersOf(s, referer);
