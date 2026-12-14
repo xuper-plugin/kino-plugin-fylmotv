@@ -3,6 +3,7 @@
 import { caps } from "./caps.js";
 import { shell, snap, sp, SECTIONS } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
+import { tvControls, tvContent } from "./tv.js";
 
 export const HOME_TICK = "homeTick";
 export const HOME_RETRY = "homeRetry";
@@ -76,7 +77,9 @@ export function sectionView(ctx, data, section) {
   const slides = data ? slidesOf(data, section) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = data ? rowsOf(data, section).map(rail)
+  const tvPage = section === "tv";
+  const rows = tvPage ? [...tvControls(state), ...(tvContent(state) || (data ? rowsOf(data, section).map(rail) : [railSkeleton(1), railSkeleton(2)]))]
+    : data ? rowsOf(data, section).map(rail)
     : failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }]
       : [railSkeleton(1), railSkeleton(2)];

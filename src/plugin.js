@@ -8,6 +8,7 @@ import { sectionView, menuView, fromOf, HOME_TICK, HOME_RETRY } from "./ui/secti
 import { isSection, navSection } from "./ui/shell.js";
 import { cachedHomeFeed } from "./ui/homefeed.js";
 import { readData, loadData, isStale } from "./ui/data.js";
+import { tvState, loadTv } from "./ui/tv.js";
 import { resolveVod } from "./vod/resolve.js";
 import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes, tmdbFranchise, safeId } from "./vod/tmdb.js";
 import { CATEGORIES } from "./catalog/categories.js";
@@ -76,6 +77,8 @@ export async function screenEvent(ev) {
     try { await loadData(); return { state: { homeLoad: false, homeFailed: false } }; } catch { return { state: { homeLoad: false, homeFailed: true } }; }
   }
   if (name === HOME_RETRY) return { state: { homeLoad: true, homeFailed: false, homeGen: (Number(st.homeGen) || 0) + 1 } };
+  const tvSt = typeof name === "string" ? tvState(name, ev && ev.value) : null;
+  if (tvSt) { await loadTv(tvSt); return { state: tvSt }; }
   const section = navSection(name === "nav" && ev && typeof ev.value === "string" ? "nav." + ev.value : name); // "nav": the TV's tabs
   if (!section) return null;
   return { state: { section, homeLoad: isStale(), homeFailed: false, ...(section === "menu" ? { from: fromOf({ from: st.section }) } : {}) } };

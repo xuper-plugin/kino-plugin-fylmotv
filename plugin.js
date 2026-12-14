@@ -479,6 +479,278 @@ function heroView(ctx, slides) {
 }
 var heroSkeleton = () => ({ type: "Skeleton", key: "heroSkeleton", shape: "block", height: HERO_H });
 
+// src/catalog/categories.js
+var CATEGORIES = [
+  {
+    "id": "tv-247",
+    "title": "TV \xB7 24/7"
+  },
+  {
+    "id": "tv-animegaming",
+    "title": "TV \xB7 Anime & Gaming"
+  },
+  {
+    "id": "tv-ciencia",
+    "title": "TV \xB7 Ciencia"
+  },
+  {
+    "id": "tv-cineyseries",
+    "title": "TV \xB7 Cine y series"
+  },
+  {
+    "id": "tv-clima",
+    "title": "TV \xB7 Clima"
+  },
+  {
+    "id": "tv-cocina",
+    "title": "TV \xB7 Cocina"
+  },
+  {
+    "id": "tv-competencia",
+    "title": "TV \xB7 Competencia"
+  },
+  {
+    "id": "tv-compras",
+    "title": "TV \xB7 Compras"
+  },
+  {
+    "id": "tv-cultura",
+    "title": "TV \xB7 Cultura"
+  },
+  {
+    "id": "tv-curiosidad",
+    "title": "TV \xB7 Curiosidad"
+  },
+  {
+    "id": "tv-deportes",
+    "title": "TV \xB7 Deportes"
+  },
+  {
+    "id": "tv-documentales",
+    "title": "TV \xB7 Documentales"
+  },
+  {
+    "id": "tv-economia",
+    "title": "TV \xB7 Econom\xEDa"
+  },
+  {
+    "id": "tv-educacion",
+    "title": "TV \xB7 Educaci\xF3n"
+  },
+  {
+    "id": "tv-entretenimiento",
+    "title": "TV \xB7 Entretenimiento"
+  },
+  {
+    "id": "tv-estilodevida",
+    "title": "TV \xB7 Estilo de Vida"
+  },
+  {
+    "id": "tv-familiar",
+    "title": "TV \xB7 Familiar"
+  },
+  {
+    "id": "tv-general",
+    "title": "TV \xB7 General"
+  },
+  {
+    "id": "tv-infantiles",
+    "title": "TV \xB7 Infantiles"
+  },
+  {
+    "id": "tv-institucional",
+    "title": "TV \xB7 Institucional"
+  },
+  {
+    "id": "tv-investigacion",
+    "title": "TV \xB7 Investigaci\xF3n"
+  },
+  {
+    "id": "tv-motor",
+    "title": "TV \xB7 Motor"
+  },
+  {
+    "id": "tv-musica",
+    "title": "TV \xB7 M\xFAsica"
+  },
+  {
+    "id": "tv-naturaleza",
+    "title": "TV \xB7 Naturaleza"
+  },
+  {
+    "id": "tv-noticias",
+    "title": "TV \xB7 Noticias"
+  },
+  {
+    "id": "tv-novelas",
+    "title": "TV \xB7 Novelas"
+  },
+  {
+    "id": "tv-reality",
+    "title": "TV \xB7 Reality"
+  },
+  {
+    "id": "tv-religion",
+    "title": "TV \xB7 Religi\xF3n"
+  },
+  {
+    "id": "tv-retro",
+    "title": "TV \xB7 Retro"
+  },
+  {
+    "id": "tv-southpark",
+    "title": "TV \xB7 South Park"
+  },
+  {
+    "id": "tv-teen",
+    "title": "TV \xB7 Teen"
+  },
+  {
+    "id": "tv-tvenvivo",
+    "title": "TV \xB7 TV en vivo"
+  },
+  {
+    "id": "tv-viajes",
+    "title": "TV \xB7 Viajes"
+  },
+  {
+    "id": "tv-zonaparanormal",
+    "title": "TV \xB7 Zona Paranormal"
+  },
+  {
+    "id": "radio-blues",
+    "title": "Radio \xB7 Blues"
+  },
+  {
+    "id": "radio-country",
+    "title": "Radio \xB7 Country"
+  },
+  {
+    "id": "radio-danceydisco",
+    "title": "Radio \xB7 Dance y Disco"
+  },
+  {
+    "id": "radio-deportes",
+    "title": "Radio \xB7 Deportes"
+  },
+  {
+    "id": "radio-folkymundo",
+    "title": "Radio \xB7 Folk y mundo"
+  },
+  {
+    "id": "radio-hiphopyrb",
+    "title": "Radio \xB7 Hip-Hop y R&B"
+  },
+  {
+    "id": "radio-latina",
+    "title": "Radio \xB7 Latina"
+  },
+  {
+    "id": "radio-musica",
+    "title": "Radio \xB7 M\xFAsica"
+  },
+  {
+    "id": "radio-musicaambiental",
+    "title": "Radio \xB7 M\xFAsica ambiental"
+  },
+  {
+    "id": "radio-noticiasytalk",
+    "title": "Radio \xB7 Noticias y Talk"
+  },
+  {
+    "id": "radio-otros",
+    "title": "Radio \xB7 Otros"
+  },
+  {
+    "id": "radio-pop",
+    "title": "Radio \xB7 Pop"
+  },
+  {
+    "id": "radio-reggae",
+    "title": "Radio \xB7 Reggae"
+  },
+  {
+    "id": "radio-rock",
+    "title": "Radio \xB7 Rock"
+  }
+];
+
+// src/ui/tv.js
+var TV_SEARCH = "tvSearch";
+var TV_CLEAR = "tvClear";
+var TV_CAT = "tvCat.";
+var LIMIT = 100;
+var TV_CATS = CATEGORIES.filter((c) => /^tv-[a-z0-9]+$/.test(c.id)).map((c) => ({ id: c.id, title: c.title.replace(/^TV · /, "") }));
+var cache = { key: "", items: [] };
+var words = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+var keyOf = (state) => state && state.tvQuery ? "q:" + state.tvQuery : state && state.tvCat ? "c:" + state.tvCat : "";
+var tvQuery = (state) => state.tvQuery ? `kindtvz ${words(state.tvQuery).join(" ")}` : `kindtvz cat${String(state.tvCat).slice(3)}z`;
+async function loadTv(state) {
+  const key = keyOf(state);
+  let items2 = [];
+  if (key && (state.tvCat || words(state.tvQuery).length)) {
+    try {
+      await ensureCatalog();
+      const r = await kino.catalog.search({ q: tvQuery(state), limit: LIMIT, offset: 0, order: "title" });
+      items2 = r.items.filter((i) => i.data && /^tv:/.test(i.data.ref)).map((i) => liveItem(i.data));
+    } catch {
+      items2 = [];
+    }
+  }
+  cache = { key, items: items2 };
+}
+function tvState(name25, value) {
+  if (name25 === TV_CLEAR) return { tvQuery: "", tvCat: "" };
+  if (name25 === TV_SEARCH) {
+    const q = String(value ?? "").trim();
+    return { tvQuery: q, tvCat: "" };
+  }
+  const m = name25.startsWith(TV_CAT) && TV_CATS.find((c) => c.id === name25.slice(TV_CAT.length));
+  return m ? { tvQuery: "", tvCat: m.id } : null;
+}
+function tvControls(state) {
+  const cur = state && state.tvCat || "";
+  const chip = (id25, es, en) => ({
+    type: "Row",
+    key: "tvChip-" + (id25 || "all"),
+    padding: { x: 16, y: 8 },
+    radius: "full",
+    background: id25 === cur && !(state && state.tvQuery) ? "primary" : "surface",
+    onTap: id25 ? TV_CAT + id25 : TV_CLEAR,
+    children: [{ type: "Text", key: "tvChipT-" + (id25 || "all"), style: "caption", bold: id25 === cur, text: es, textEn: en }]
+  });
+  return [
+    {
+      type: "TextField",
+      key: "tvSearch",
+      kind: "search",
+      maxLines: 1,
+      value: state && state.tvQuery || "",
+      hintText: "Buscar canales",
+      hintTextEn: "Search channels",
+      onSubmitted: TV_SEARCH,
+      trailingIcon: "close",
+      trailingLabel: "Limpiar",
+      trailingLabelEn: "Clear",
+      onTrailingTap: TV_CLEAR
+    },
+    { type: "SingleChildScrollView", key: "tvChips", direction: "horizontal", children: [
+      { type: "Row", key: "tvChipsRow", gap: 8, children: [chip("", "Todas", "All"), ...TV_CATS.map((c) => chip(c.id, c.title, c.title))] }
+    ] }
+  ];
+}
+function tvContent(state) {
+  const key = keyOf(state);
+  if (!key) return null;
+  if (cache.key !== key) return [{ type: "Text", key: "tvLoading", style: "p", color: "muted", text: "Cargando\u2026", textEn: "Loading\u2026" }];
+  if (!cache.items.length) {
+    const q = state.tvQuery;
+    return [{ type: "Text", key: "tvNone", style: "p", color: "muted", text: q ? `Sin canales para \xAB${q}\xBB` : "Sin canales en esta categor\xEDa", textEn: q ? `No channels for \u201C${q}\u201D` : "No channels in this category" }];
+  }
+  const cat = TV_CATS.find((c) => c.id === state.tvCat);
+  return [{ type: "titleRail", key: "tvResults", title: state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "", titleEn: state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "", items: cache.items }];
+}
+
 // src/ui/section.js
 var HOME_TICK = "homeTick";
 var HOME_RETRY = "homeRetry";
@@ -553,7 +825,8 @@ function sectionView(ctx, data, section2) {
   const slides = data ? slidesOf(data, section2) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows3 = data ? rowsOf(data, section2).map(rail) : failed ? [{
+  const tvPage = section2 === "tv";
+  const rows3 = tvPage ? [...tvControls(state), ...tvContent(state) || (data ? rowsOf(data, section2).map(rail) : [railSkeleton(1), railSkeleton(2)])] : data ? rowsOf(data, section2).map(rail) : failed ? [{
     type: "MaterialBanner",
     key: "loadFailed",
     role: "error",
@@ -634,9 +907,9 @@ var TTL = 30 * 60 * 1e3;
 var POP = [["popularMovies", "pop-movies", "Pel\xEDculas populares", "Popular movies", "browse:movies"], ["popularSeries", "pop-series", "Series populares", "Popular series", "browse:series"]];
 var BASE = { inicio: "home", peliculas: "movies", series: "series" };
 var EXTRA_ICON = { animacion: "movie", anime: "tv", kzone: "tv", minidramas: "tv", selecciones: "movie", "4k": "hd" };
-var cache = null;
-var readData = () => cache;
-var isStale = () => !cache || Date.now() - cache.at > TTL;
+var cache2 = null;
+var readData = () => cache2;
+var isStale = () => !cache2 || Date.now() - cache2.at > TTL;
 var card2 = (it) => ({ id: safeId(it.ref), ref: it.ref, title: it.title, kind: String(it.ref).startsWith("s:") ? "series" : "movie", poster: it.poster, year: it.year });
 function feedRows(feed) {
   const rows3 = [], extra = [];
@@ -656,15 +929,15 @@ async function loadData() {
     const live = await liveRows().catch(() => []);
     const rows4 = [...fr.rows, ...live.filter((r) => r.items.length)];
     setFeedSections(fr.extra);
-    cache = { at: Date.now(), rows: rows4 };
-    return cache;
+    cache2 = { at: Date.now(), rows: rows4 };
+    return cache2;
   }
   const [rows3, pops] = await Promise.all([homeRows(), Promise.allSettled(POP.map(([s]) => tmdbBrowse(s)))]);
   const extra = pops.flatMap((r, i) => r.status === "fulfilled" && r.value.items.length ? [{ id: POP[i][1], title: POP[i][2], titleEn: POP[i][3], ref: POP[i][4], items: r.value.items.slice(0, 30) }] : []);
   if (!rows3.length) throw new Error("no rows");
   setFeedSections([]);
-  cache = { at: Date.now(), rows: [...rows3, ...extra] };
-  return cache;
+  cache2 = { at: Date.now(), rows: [...rows3, ...extra] };
+  return cache2;
 }
 
 // src/vod/sources/cinejoy.js
@@ -1352,9 +1625,9 @@ function sha256Words(str) {
   }
   return h;
 }
-function leadingZeroBits(words) {
+function leadingZeroBits(words2) {
   let bits = 0;
-  for (const w of words) {
+  for (const w of words2) {
     if (w === 0) {
       bits += 32;
       continue;
@@ -1943,7 +2216,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.9",
+  version: "0.3.0",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2045,7 +2318,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "0ce74d0cc61a672964c4f802f25e52e88a6622fae2cfbdf8681f00bb3efa97adad3946bfa5379f624996095c3634991e1d3dc1b7da645e3c1a64a10f8b2dfd0f"
+    value: "c4b69605678c7e2195b20d9a90fcb2a588b396b5e09c57fbbb8450e60d2c4fb72dde2eb7e8e790847d47290b7f9c74ca7a424dc54baba3bcee763cd1fe17cc03"
   }
 };
 
@@ -3600,202 +3873,6 @@ async function pickVod(ref, sources, opts) {
   return { ...pick4, alternatives: all.filter((c) => c !== pick4) };
 }
 
-// src/catalog/categories.js
-var CATEGORIES = [
-  {
-    "id": "tv-247",
-    "title": "TV \xB7 24/7"
-  },
-  {
-    "id": "tv-animegaming",
-    "title": "TV \xB7 Anime & Gaming"
-  },
-  {
-    "id": "tv-ciencia",
-    "title": "TV \xB7 Ciencia"
-  },
-  {
-    "id": "tv-cineyseries",
-    "title": "TV \xB7 Cine y series"
-  },
-  {
-    "id": "tv-clima",
-    "title": "TV \xB7 Clima"
-  },
-  {
-    "id": "tv-cocina",
-    "title": "TV \xB7 Cocina"
-  },
-  {
-    "id": "tv-competencia",
-    "title": "TV \xB7 Competencia"
-  },
-  {
-    "id": "tv-compras",
-    "title": "TV \xB7 Compras"
-  },
-  {
-    "id": "tv-cultura",
-    "title": "TV \xB7 Cultura"
-  },
-  {
-    "id": "tv-curiosidad",
-    "title": "TV \xB7 Curiosidad"
-  },
-  {
-    "id": "tv-deportes",
-    "title": "TV \xB7 Deportes"
-  },
-  {
-    "id": "tv-documentales",
-    "title": "TV \xB7 Documentales"
-  },
-  {
-    "id": "tv-economia",
-    "title": "TV \xB7 Econom\xEDa"
-  },
-  {
-    "id": "tv-educacion",
-    "title": "TV \xB7 Educaci\xF3n"
-  },
-  {
-    "id": "tv-entretenimiento",
-    "title": "TV \xB7 Entretenimiento"
-  },
-  {
-    "id": "tv-estilodevida",
-    "title": "TV \xB7 Estilo de Vida"
-  },
-  {
-    "id": "tv-familiar",
-    "title": "TV \xB7 Familiar"
-  },
-  {
-    "id": "tv-general",
-    "title": "TV \xB7 General"
-  },
-  {
-    "id": "tv-infantiles",
-    "title": "TV \xB7 Infantiles"
-  },
-  {
-    "id": "tv-institucional",
-    "title": "TV \xB7 Institucional"
-  },
-  {
-    "id": "tv-investigacion",
-    "title": "TV \xB7 Investigaci\xF3n"
-  },
-  {
-    "id": "tv-motor",
-    "title": "TV \xB7 Motor"
-  },
-  {
-    "id": "tv-musica",
-    "title": "TV \xB7 M\xFAsica"
-  },
-  {
-    "id": "tv-naturaleza",
-    "title": "TV \xB7 Naturaleza"
-  },
-  {
-    "id": "tv-noticias",
-    "title": "TV \xB7 Noticias"
-  },
-  {
-    "id": "tv-novelas",
-    "title": "TV \xB7 Novelas"
-  },
-  {
-    "id": "tv-reality",
-    "title": "TV \xB7 Reality"
-  },
-  {
-    "id": "tv-religion",
-    "title": "TV \xB7 Religi\xF3n"
-  },
-  {
-    "id": "tv-retro",
-    "title": "TV \xB7 Retro"
-  },
-  {
-    "id": "tv-southpark",
-    "title": "TV \xB7 South Park"
-  },
-  {
-    "id": "tv-teen",
-    "title": "TV \xB7 Teen"
-  },
-  {
-    "id": "tv-tvenvivo",
-    "title": "TV \xB7 TV en vivo"
-  },
-  {
-    "id": "tv-viajes",
-    "title": "TV \xB7 Viajes"
-  },
-  {
-    "id": "tv-zonaparanormal",
-    "title": "TV \xB7 Zona Paranormal"
-  },
-  {
-    "id": "radio-blues",
-    "title": "Radio \xB7 Blues"
-  },
-  {
-    "id": "radio-country",
-    "title": "Radio \xB7 Country"
-  },
-  {
-    "id": "radio-danceydisco",
-    "title": "Radio \xB7 Dance y Disco"
-  },
-  {
-    "id": "radio-deportes",
-    "title": "Radio \xB7 Deportes"
-  },
-  {
-    "id": "radio-folkymundo",
-    "title": "Radio \xB7 Folk y mundo"
-  },
-  {
-    "id": "radio-hiphopyrb",
-    "title": "Radio \xB7 Hip-Hop y R&B"
-  },
-  {
-    "id": "radio-latina",
-    "title": "Radio \xB7 Latina"
-  },
-  {
-    "id": "radio-musica",
-    "title": "Radio \xB7 M\xFAsica"
-  },
-  {
-    "id": "radio-musicaambiental",
-    "title": "Radio \xB7 M\xFAsica ambiental"
-  },
-  {
-    "id": "radio-noticiasytalk",
-    "title": "Radio \xB7 Noticias y Talk"
-  },
-  {
-    "id": "radio-otros",
-    "title": "Radio \xB7 Otros"
-  },
-  {
-    "id": "radio-pop",
-    "title": "Radio \xB7 Pop"
-  },
-  {
-    "id": "radio-reggae",
-    "title": "Radio \xB7 Reggae"
-  },
-  {
-    "id": "radio-rock",
-    "title": "Radio \xB7 Rock"
-  }
-];
-
 // src/plugin.js
 async function home() {
   return await homeRows();
@@ -3874,6 +3951,11 @@ async function screenEvent(ev) {
     }
   }
   if (name25 === HOME_RETRY) return { state: { homeLoad: true, homeFailed: false, homeGen: (Number(st.homeGen) || 0) + 1 } };
+  const tvSt = typeof name25 === "string" ? tvState(name25, ev && ev.value) : null;
+  if (tvSt) {
+    await loadTv(tvSt);
+    return { state: tvSt };
+  }
   const section2 = navSection(name25 === "nav" && ev && typeof ev.value === "string" ? "nav." + ev.value : name25);
   if (!section2) return null;
   return { state: { section: section2, homeLoad: isStale(), homeFailed: false, ...section2 === "menu" ? { from: fromOf({ from: st.section }) } : {} } };
