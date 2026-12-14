@@ -11,8 +11,12 @@ const IDS = { movies: /^(vod|pop)-movies$/, series: /^(vod|pop)-series$/, tv: /^
 const twin = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 
 /** The rows a section shows: its own vertical's (Inicio: all of them). */
-export const rowsOf = (data, section) => ((data && data.rows) || []).filter((r) => r.items.length
-  && (r.sec ? r.sec === section :section === "home" || (IDS[section] || /$^/).test(r.id)));
+export const rowsOf = (data, section) => {
+  const all = ((data && data.rows) || []).filter((r) => r.items.length
+    && (r.sec ? r.sec === section || (section === "home" && r.tiles) : section === "home" || (IDS[section] || /$^/).test(r.id)));
+  // Inicio: the franchise tiles (feed "selecciones") go under the trending rows
+  return section === "home" ? [...all.filter((r) => !r.tiles), ...all.filter((r) => r.tiles)] : all;
+};
 /** The hero's slides: the trending titles of the section (TV and Radio have no hero). */
 export function slidesOf(data, section) {
   const fed = ((data && data.rows) || []).find((r) => r.sec === section && r.items.length && !r.tiles);
@@ -43,6 +47,25 @@ const tiles = (r) => ({ type: "Column", key: "tiles-" + String(r.id).replace(/[^
   { type: "SingleChildScrollView", key: "tilesS-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), direction: "horizontal", children: [{ type: "Row", key: "tilesR-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), gap: 12, children: r.items.map((i) => tile(r, i)) }] }] });
 const rail = (r) => r.tiles ? tiles(r) : ({ type: "titleRail", key: "rail-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), title: r.title, titleEn: r.titleEn || r.title, ...(r.ref ? { ref: r.ref } : {}), items: r.items });
 
+/** The nav entries as a sideways row of chips under the hero; the current section is filled with the accent. */
+const chips = (section, side) => ({ type: "SingleChildScrollView", key: "navChips", direction: "horizontal", padding: { ...side, top: 12 }, children: [
+  { type: "Row", key: "navChipsRow", gap: 8, children: SECTIONS.map((s) => ({ type: "Row", key: "chip-" + s.id, padding: { x: 16, y: 8 }, radius: "full",
+    background: s.id === section ? "primary" : "surface", onTap: "nav." + s.id, children: [
+      { type: "Text", key: `chipT-${s.id}`, style: "caption", bold: s.id === section, ...twin(s.es, s.en) }] })) }] });
+
+export const RESOLVER = "xuper-plugin/kino-plugin-kino-resolver";
+/** Kino tells the screen which `recommends` are installed (ctx.installed); without the resolver most servers cannot play. */
+function resolverCard(ctx) {
+  if (!(ctx && ctx.installed && ctx.installed[RESOLVER] === false)) return null;
+  return { type: "Card", key: "resolverCard", variant: "filled", background: "surfaceVariant", radius: "large", padding: 16, fill: true, children: [
+    { type: "Column", key: "resolverCol", gap: 8, children: [
+      { type: "Text", key: "resolverTitle", style: "p", bold: true, text: "Instala Kino Resolver", textEn: "Install Kino Resolver" },
+      { type: "Text", key: "resolverText", style: "caption", color: "muted", text: "Sin él la mayoría de servidores no carga y los videos tardan.", textEn: "Without it most servers do not load and videos are slow." },
+      { type: "Button", key: "resolverBtn", variant: "primary", icon: "download", labelText: "Instalar Kino Resolver", labelTextEn: "Install Kino Resolver", onPressed: { go: { installPlugin: { repo: RESOLVER } } } },
+    ] },
+  ] };
+}
+
 /** The screen of a section from [data] (null while it is not in): skeletons, or a Retry banner when the load failed. */
 export function sectionView(ctx, data, section) {
   const c = caps(ctx);
@@ -57,7 +80,8 @@ export function sectionView(ctx, data, section) {
       : [railSkeleton(1), railSkeleton(2)];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || (ctx && ctx.device === "tv") ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: rows },
+    ...(slides.length ? [chips(section, side)] : []),
+    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: [resolverCard(ctx), ...rows].filter(Boolean) },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
   return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });

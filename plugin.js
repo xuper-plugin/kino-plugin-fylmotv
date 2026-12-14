@@ -485,7 +485,10 @@ var HOME_RETRY = "homeRetry";
 var LOAD_MS = 1e3;
 var IDS = { movies: /^(vod|pop)-movies$/, series: /^(vod|pop)-series$/, tv: /^tv-/, radio: /^radio-/ };
 var twin3 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
-var rowsOf = (data, section2) => (data && data.rows || []).filter((r) => r.items.length && (r.sec ? r.sec === section2 : section2 === "home" || (IDS[section2] || /$^/).test(r.id)));
+var rowsOf = (data, section2) => {
+  const all = (data && data.rows || []).filter((r) => r.items.length && (r.sec ? r.sec === section2 || section2 === "home" && r.tiles : section2 === "home" || (IDS[section2] || /$^/).test(r.id)));
+  return section2 === "home" ? [...all.filter((r) => !r.tiles), ...all.filter((r) => r.tiles)] : all;
+};
 function slidesOf(data, section2) {
   const fed = (data && data.rows || []).find((r) => r.sec === section2 && r.items.length && !r.tiles);
   if (fed) return heroSlides(fed.items);
@@ -517,6 +520,30 @@ var tiles = (r) => ({ type: "Column", key: "tiles-" + String(r.id).replace(/[^A-
   { type: "SingleChildScrollView", key: "tilesS-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), direction: "horizontal", children: [{ type: "Row", key: "tilesR-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), gap: 12, children: r.items.map((i) => tile(r, i)) }] }
 ] });
 var rail = (r) => r.tiles ? tiles(r) : { type: "titleRail", key: "rail-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), title: r.title, titleEn: r.titleEn || r.title, ...r.ref ? { ref: r.ref } : {}, items: r.items };
+var chips = (section2, side) => ({ type: "SingleChildScrollView", key: "navChips", direction: "horizontal", padding: { ...side, top: 12 }, children: [
+  { type: "Row", key: "navChipsRow", gap: 8, children: SECTIONS2.map((s) => ({
+    type: "Row",
+    key: "chip-" + s.id,
+    padding: { x: 16, y: 8 },
+    radius: "full",
+    background: s.id === section2 ? "primary" : "surface",
+    onTap: "nav." + s.id,
+    children: [
+      { type: "Text", key: `chipT-${s.id}`, style: "caption", bold: s.id === section2, ...twin3(s.es, s.en) }
+    ]
+  })) }
+] });
+var RESOLVER = "xuper-plugin/kino-plugin-kino-resolver";
+function resolverCard(ctx) {
+  if (!(ctx && ctx.installed && ctx.installed[RESOLVER] === false)) return null;
+  return { type: "Card", key: "resolverCard", variant: "filled", background: "surfaceVariant", radius: "large", padding: 16, fill: true, children: [
+    { type: "Column", key: "resolverCol", gap: 8, children: [
+      { type: "Text", key: "resolverTitle", style: "p", bold: true, text: "Instala Kino Resolver", textEn: "Install Kino Resolver" },
+      { type: "Text", key: "resolverText", style: "caption", color: "muted", text: "Sin \xE9l la mayor\xEDa de servidores no carga y los videos tardan.", textEn: "Without it most servers do not load and videos are slow." },
+      { type: "Button", key: "resolverBtn", variant: "primary", icon: "download", labelText: "Instalar Kino Resolver", labelTextEn: "Install Kino Resolver", onPressed: { go: { installPlugin: { repo: RESOLVER } } } }
+    ] }
+  ] };
+}
 function sectionView(ctx, data, section2) {
   const c = caps(ctx);
   const state = ctx && ctx.state || {};
@@ -534,7 +561,8 @@ function sectionView(ctx, data, section2) {
   }] : [railSkeleton(1), railSkeleton(2)];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: rows3 },
+    ...slides.length ? [chips(section2, side)] : [],
+    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: [resolverCard(ctx), ...rows3].filter(Boolean) },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
   return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });
@@ -767,7 +795,7 @@ __export(frembed_exports, {
 });
 
 // src/vod/door.js
-var RESOLVER = "resolver";
+var RESOLVER2 = "resolver";
 var HLS_MIME = "application/x-mpegURL";
 var CAPTURE_MS2 = 18e3;
 function headersOf2(s, referer) {
@@ -803,7 +831,7 @@ async function captureStreams(embedUrl, referer) {
 async function viaResolver(embedUrl, { referer, label } = {}) {
   let res = null;
   try {
-    res = await kino.plugins.call(RESOLVER, "resolve", { url: embedUrl, referer: referer || null });
+    res = await kino.plugins.call(RESOLVER2, "resolve", { url: embedUrl, referer: referer || null });
   } catch (e) {
     kino.log && kino.log("[fylmotv/door]", "resolver", e && e.code || "call_failed");
   }
@@ -1863,7 +1891,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.1",
+  version: "0.2.2",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -1937,6 +1965,12 @@ var kino_plugin_default = {
   recommends: [
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
+  bundles: [
+    "xuper-plugin/kino-plugin-kino-resolver"
+  ],
+  bundleVersions: {
+    "xuper-plugin/kino-plugin-kino-resolver": "0.0.46"
+  },
   consumes: {
     resolver: {
       repo: "xuper-plugin/kino-plugin-kino-resolver",
@@ -1959,7 +1993,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "3c20233495c583042d9ccd93dd1277d707b26f243624fbe98df1cc38024a5cd98c274f5e60df11b8860b1a214e736d7402b07759657b8ce37fb82985c0532300"
+    value: "0a34ff587e5f0cb3b17937ca7b4536a83690f38a649342f13f90ab04b64c107a1bee5c32ed79918b40556d1753494f8ea997e2680c648a2b2fff45713dba8c04"
   }
 };
 

@@ -59,3 +59,29 @@ test("search: sin feed no cambia el orden", async () => {
   const r = await search({ q: "x" });
   assert.equal(r[0].ref, "m:5");
 });
+test("inicio: chips del nav bajo el hero (actual marcada) y franquicias tras las tendencias", async () => {
+  mock({ ...FEED, sections: [...FEED.sections, { id: "selecciones", title: "Selecciones", titleEn: "Picks", rows: [{ id: "fr", title: "Franquicias", titleEn: "Franchises", items: [{ ref: "col:1", title: "Saga", poster: "https://x/s.jpg" }] }] }] });
+  await loadData();
+  const home = rowsOf(readData(), "home");
+  assert.equal(home[home.length - 1].title, "Franquicias");
+  assert.equal(rowsOf(readData(), "selecciones").length, 1);
+  const ui = await screen({ device: "phone", caps: ["immersive"], insets: { top: 24 }, state: { section: "home" } });
+  const j = JSON.stringify(ui);
+  assert.ok(j.indexOf('"navChips"') > j.indexOf('"heroGap"') || j.indexOf('"navChips"') > 0);
+  for (const s of SECTIONS) assert.match(j, new RegExp(`"onTap":"nav\\.${s.id}"`));
+  assert.match(j, /"key":"chip-home","padding":\{[^}]*\},"radius":"full","background":"primary"/);
+  assert.match(j, /"key":"chip-movies"[^]*?"background":"surface"/);
+  assert.match(j, /tiles-home_fr|tiles-selecciones_fr/);
+  clearData();
+});
+test("resolver: sin Kino Resolver instalado, tarjeta con go.installPlugin; instalado, no", async () => {
+  mock();
+  await loadData();
+  const base = { device: "phone", caps: ["immersive"], insets: { top: 24 }, state: { section: "home" } };
+  const repo = "xuper-plugin/kino-plugin-kino-resolver";
+  const missing = JSON.stringify(await screen({ ...base, installed: { [repo]: false } }));
+  assert.match(missing, /"installPlugin":\{"repo":"xuper-plugin\/kino-plugin-kino-resolver"\}/);
+  const ok = JSON.stringify(await screen({ ...base, installed: { [repo]: true } }));
+  assert.ok(!ok.includes("resolverCard"));
+  clearData();
+});

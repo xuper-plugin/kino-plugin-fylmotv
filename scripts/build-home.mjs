@@ -77,6 +77,23 @@ export async function buildHome({ tmdb, catalog4k: get4k }) {
     } catch { /* skip title */ }
   }
   sections.push({ id: "4k", title: "4K", titleEn: "4K", rows: items4k.length ? [{ id: "peliculas-4k", title: "Películas 4K", titleEn: "4K Movies", items: items4k }] : [] });
+  // Inicio also shows the best rows of the other tabs (4K and categories), like FYLMOTV's home.
+  const pick = (sid, rid, title, titleEn) => {
+    const r = sections.find((s) => s.id === sid)?.rows.find((x) => x.id === rid);
+    return r && { ...r, id: `${sid}-${rid}`, ...(title ? { title, titleEn } : {}) };
+  };
+  const inicio = sections.find((s) => s.id === "inicio");
+  inicio.rows.push(...[
+    pick("4k", "peliculas-4k"),
+    pick("peliculas", "populares", "Películas populares", "Popular movies"),
+    pick("series", "populares", "Series populares", "Popular series"),
+    pick("peliculas", "mejor-valoradas"),
+    pick("peliculas", "accion"),
+    pick("peliculas", "comedia"),
+    pick("peliculas", "terror"),
+    pick("anime", "anime"),
+    pick("kzone", "kdramas"),
+  ].filter(Boolean));
   return { v: 1, generatedAt: new Date().toISOString(), sections };
 }
 
