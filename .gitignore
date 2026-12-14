@@ -2,3 +2,6 @@ node_modules/
 dist-catalog/
 *.log
 .DS_Store
+.kino-cookies.json
+.kino-shared.json
+.kino-storage.json

@@ -4,9 +4,12 @@ import { resolvePluto } from "./tv/pluto.js";
 import { resolvePublicIptv } from "./tv/publicIptv.js";
 import { homeRows, liveItem } from "./ui/home.js";
 import { ensureCatalog } from "./catalog/load.js";
-import { menuScreen, menuEvent } from "./ui/screen.js";
+import { sectionView, menuView, fromOf, HOME_TICK, HOME_RETRY } from "./ui/section.js";
+import { isSection, navSection } from "./ui/shell.js";
+import { cachedHomeFeed } from "./ui/homefeed.js";
+import { readData, loadData, isStale } from "./ui/data.js";
 import { resolveVod } from "./vod/resolve.js";
-import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes, safeId } from "./vod/tmdb.js";
+import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes, tmdbFranchise, safeId } from "./vod/tmdb.js";
 import { CATEGORIES } from "./catalog/categories.js";
 
 export { parseRef };
@@ -14,6 +17,11 @@ export { parseRef };
 export async function home() { return await homeRows(); }
 export async function browse(ref, cursor) {
   const r = parseRef(ref);
+  if (r && (r.kind === "col" || r.kind === "qf")) {
+    let id = r.id;
+    if (r.kind === "qf") { try { id = decodeURIComponent(id); } catch { /* keep raw */ } }
+    return await tmdbFranchise(r.kind, id);
+  }
   const section = r && r.kind === "browse" ? r.id : null;
   if (section === "movies" || section === "series") return await tmdbBrowse(section, cursor);
   const m = /^(tv|radio)(?::([a-z0-9]+))?$/.exec(section || "");
@@ -26,7 +34,13 @@ export async function browse(ref, cursor) {
     return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
   } catch { return { items: [], next: null }; }
 }
-export async function search(query) { return await tmdbSearch(query); }
+export async function search(query) {
+  const res = await tmdbSearch(query);
+  const feed = cachedHomeFeed();
+  const refs = new Set((feed?.sections || []).filter((s) => s.id === "4k").flatMap((s) => (s.rows || []).flatMap((r) => (r.items || []).map((i) => i.ref))));
+  if (!refs.size || !Array.isArray(res)) return res;
+  return [...res.filter((c) => refs.has(c.ref)), ...res.filter((c) => !refs.has(c.ref))]; // 4K first (stable)
+}
 export async function details(ref) { return await tmdbDetails(ref); }
 export async function episodes(ref) { return await tmdbEpisodes(ref); }
 export async function resolve(ref) {
@@ -43,8 +57,29 @@ export async function resolve(ref) {
   if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: stream único o null
   return null;
 }
-export async function screen() { return menuScreen(); }
-export async function screenEvent(ev) { return menuEvent(ev); }
+// PURE VIEW: only from `state` (Kino forbids network in screen); screenEvent loads the data.
+export async function screen(ctx) {
+  const c = ctx && typeof ctx === "object" ? ctx : {};
+  const st = c.state || {};
+  const section = isSection(st.section) ? st.section : "home";
+  if (section === "menu") return menuView(c);
+  const data = readData();
+  // stale data stays on show while a tick refreshes it (not after a failed load: the banner's Retry does)
+  const refresh = data && isStale() && !st.homeLoad && !st.homeFailed;
+  return sectionView(refresh ? { ...c, state: { ...st, homeLoad: true } } : c, data, section);
+}
+export async function screenEvent(ev) {
+  const raw = ev && (ev.name != null ? ev.name : ev.event);
+  const name = /^homeTick(\.\d+)?$/.test(String(raw)) ? HOME_TICK : raw;
+  const st = (ev && ev.state) || {};
+  if (name === HOME_TICK) {
+    try { await loadData(); return { state: { homeLoad: false, homeFailed: false } }; } catch { return { state: { homeLoad: false, homeFailed: true } }; }
+  }
+  if (name === HOME_RETRY) return { state: { homeLoad: true, homeFailed: false, homeGen: (Number(st.homeGen) || 0) + 1 } };
+  const section = navSection(name === "nav" && ev && typeof ev.value === "string" ? "nav." + ev.value : name); // "nav": the TV's tabs
+  if (!section) return null;
+  return { state: { section, homeLoad: isStale(), homeFailed: false, ...(section === "menu" ? { from: fromOf({ from: st.section }) } : {}) } };
+}
 
 // Capability "channels" (pestaña nativa "En vivo").
 export async function liveCategories() { return CATEGORIES; }

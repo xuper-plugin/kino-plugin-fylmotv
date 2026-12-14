@@ -61,3 +61,21 @@ test("section devuelve { rows }", async () => {
   const s = await section();
   assert.ok(Array.isArray(s.rows));
 });
+
+test("browse col:/qf: devuelven peliculas m:<id> (col ordenada por fecha)", async () => {
+  const seen = [];
+  globalThis.kino.tmdb = async (path, params) => {
+    seen.push([path, params]);
+    if (path === "/collection/10") return { parts: [{ id: 2, title: "B", release_date: "2002-01-01" }, { id: 1, title: "A", release_date: "2001-01-01" }] };
+    return { results: [{ id: 5, title: "Iron Man", poster_path: "/i.jpg", release_date: "2008-05-01" }], total_pages: 1 };
+  };
+  const c = await browse("col:10");
+  assert.deepEqual(c.items.map((i) => i.ref), ["m:1", "m:2"]);
+  assert.equal(c.items[0].kind, "movie");
+  assert.equal(c.next, null);
+  const q = await browse("qf:Los%20Simpson");
+  assert.equal(seen.at(-1)[0], "/search/movie");
+  assert.equal(seen.at(-1)[1].query, "Los Simpson");
+  assert.equal(q.items[0].ref, "m:5");
+  assert.equal((await browse("qf:Marvel")).items.length, 1);
+});

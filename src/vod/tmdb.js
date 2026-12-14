@@ -38,6 +38,14 @@ export async function tmdbBrowse(section, cursor) {
   return { items: cards(j, kind), next: page < (j.total_pages || 0) ? String(page + 1) : null };
 }
 
+/** A franchise: `col:<id>` -> the collection's parts by date; `qf:<query>` -> a movie search. Never throws. */
+export async function tmdbFranchise(kind, id) {
+  if (kind === "qf") return { items: cards(await get("/search/movie", { query: id }), "m"), next: null };
+  const j = await get("/collection/" + encodeURIComponent(id));
+  const parts = ((j && j.parts) || []).slice().sort((a, b) => String(a.release_date || "9").localeCompare(String(b.release_date || "9")));
+  return { items: parts.map((x) => card(x, "m")), next: null };
+}
+
 const tmdbRef = (ref) => { const r = parseRef(ref); return r && (r.kind === "m" || r.kind === "s") && /^\d+$/.test(r.id) ? r : null; };
 const IMDB = /^tt\d{5,10}$/;
 

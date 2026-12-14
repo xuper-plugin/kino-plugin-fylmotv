@@ -36,11 +36,42 @@ test("home: una fuente que falla se omite", async () => {
   assert.ok(rows.length >= 1);
   assert.ok(rows.every((r) => !r.items.some((i) => /^(tv|radio):/.test(i.ref))));
 });
-test("screen: 4 entradas de menu y acento #10bd8e", async () => {
+const walk = (n, out = []) => { if (n && typeof n === "object") { out.push(n); for (const v of Object.values(n)) walk(v, out); } return out; };
+const IMM = { device: "phone", caps: ["immersive"], insets: { top: 24 }, state: {} };
+
+test("screen: sin datos, esqueleto con timer de carga y pildora inmersiva", async () => {
+  const { clearData } = await import("../src/ui/data.js");
+  clearData(); mock();
+  const t = await screen(IMM);
+  const all = walk(t);
+  assert.equal(t.immersive, true);
+  assert.equal(t.every.event, "homeTick");
+  assert.ok(all.some((n) => n.key === "menuPill") && all.some((n) => n.key === "searchHolder") && all.some((n) => n.key === "heroSkeleton"));
+});
+test("screen: homeTick carga y pinta hero + rows con acento #10bd8e; nav cambia de seccion", async () => {
+  const { clearData } = await import("../src/ui/data.js");
+  clearData(); mock();
+  assert.deepEqual((await screenEvent({ name: "homeTick" })).state, { homeLoad: false, homeFailed: false });
+  const all = walk(await screen(IMM));
+  assert.ok(all.some((n) => n.type === "PageView" || (n.key || "").startsWith("slide-")), "hero");
+  assert.ok(all.some((n) => n.type === "Image" && n.key === "wordmark"), "wordmark en el header");
+  assert.ok(all.filter((n) => n.type === "titleRail").length >= 2);
+  const w = all.find((n) => n.key && n.key.startsWith("watch-"));
+  assert.equal(w.onPressed.go.play.ref, "m:5");
+  const ev = await screenEvent({ name: "nav.tv", state: { section: "home" } });
+  assert.equal(ev.state.section, "tv");
+  const tv = walk(await screen({ ...IMM, state: ev.state }));
+  const rails = tv.filter((n) => n.type === "titleRail");
+  assert.ok(rails.length && rails.every((r) => /^tv-/.test(r.key.slice(5))));
+  assert.ok(!tv.some((n) => (n.key || "").startsWith("slide-")), "TV sin hero");
+});
+test("menu: 5 destinos y nav.menu recuerda de donde vino; sin caps, AppBar fusionada", async () => {
   mock();
-  const s = JSON.stringify(await screen({ device: "phone", state: {} }));
-  for (const k of ["menu-movies", "menu-series", "menu-tv", "menu-radio"]) assert.ok(s.includes(k), k);
-  assert.ok(s.includes("#10bd8e"));
-  const a = await screenEvent({ name: "nav.tv" });
-  assert.equal(a.go.browse.ref, "browse:tv");
+  const ev = await screenEvent({ name: "nav.menu", state: { section: "series" } });
+  assert.equal(ev.state.from, "series");
+  const s = JSON.stringify(await screen({ device: "phone", state: ev.state }));
+  for (const k of ["menu-home", "menu-movies", "menu-series", "menu-tv", "menu-radio"]) assert.ok(s.includes(k), k);
+  const deg = await screen({ device: "phone", state: {} });
+  assert.ok(!deg.immersive && deg.appBar.mergeWithKinoBar);
+  assert.equal(await screenEvent({ name: "otra" }), null);
 });

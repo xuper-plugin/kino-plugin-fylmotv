@@ -20,7 +20,7 @@ async function liveRow(kind, label, genre, slug) {
   const list = items.filter((i) => i.data).map((i) => liveItem(i.data));
   return { id: `${kind}-${slug}`, title: `${label}: ${items[0]?.data?.category || slug}`, genre, items: list };
 }
-async function liveRows() {
+export async function liveRows() {
   await ensureCatalog();
   const rs = await Promise.allSettled(LIVE.flatMap(([k, l, g, slugs]) => slugs.map((s) => liveRow(k, l, g, s))));
   return rs.filter((r) => r.status === "fulfilled").map((r) => r.value);

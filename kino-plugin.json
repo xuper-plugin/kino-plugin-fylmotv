@@ -1,7 +1,7 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "apiVersion": 35,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -26,7 +26,25 @@
     "channels"
   ],
   "catalogLarge": true,
+  "browser": true,
   "hosts": [
+    "cinejoy.pk",
+    "subs.wing.st",
+    "frembed.uno",
+    "embed.filmu.in",
+    "api.eclq-404.workers.dev",
+    "vidly.pro",
+    "watched.cx",
+    "new4.moviesdrive.beer",
+    "dexter.pw",
+    "mapple.fun",
+    "nxsha.space",
+    "cdn.vidspark.to",
+    "pressplayx.to",
+    "ridomovie.to",
+    "ridomovies.su",
+    "closeload.top",
+    "4khdhub.one",
     "image.tmdb.org",
     "opml.radiotime.com",
     "cdn-profiles.tunein.com",
@@ -79,6 +97,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "e236f9c9d90a48d512caba34259321b99c53a01e99ecf36e63036a2bd6c80cda04259b9afac476894260f1a0910d2138b8175b60ddccdc211384899615abdf09"
+    "value": "3c20233495c583042d9ccd93dd1277d707b26f243624fbe98df1cc38024a5cd98c274f5e60df11b8860b1a214e736d7402b07759657b8ce37fb82985c0532300"
   }
 }

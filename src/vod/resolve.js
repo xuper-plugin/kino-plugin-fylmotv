@@ -1,49 +1,102 @@
 import { parseRef } from "../ref.js";
-import { makeStremio } from "../tv/stremio.js";
-import { tmdbDetails } from "./tmdb.js";
+import { SOURCES } from "./sources/index.js";
 
-export const VOD_ADDONS = ["https://torrentio.strem.fun", "https://torrentsdb.com"];
-const MAX_STREAMS = 3;
-const DIRECT = /\.(m3u8|mp4)(\?|#|$)/i;
+const CONCURRENCY = 4;
+const DEADLINE_MS = 15000; // Kino gives resolve() 20 s without a browser
+const EARLY_STOP = 3;      // good streams that make us stop waiting for more fast sources
+const MAX_ALTS = 5;
 
-function normalize(s) {
-  const headers = {};
-  if (s.referer) headers.Referer = s.referer;
-  if (Array.isArray(s.headers)) { for (const h of s.headers) if (h && h.name) headers[h.name] = String(h.value); }
-  else if (s.headers && typeof s.headers === "object") Object.assign(headers, s.headers);
-  const out = { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4" };
-  if (s.server) out.label = String(s.server);
-  if (Object.keys(headers).length) out.headers = headers;
-  return out;
+// Quality hint from label/url ("1080p", "4K"); 0 = no signal (then arrival order is kept).
+function quality(s) {
+  const t = `${s.label || ""} ${s.url}`;
+  const m = /(\d{3,4})\s*p\b/i.exec(t);
+  if (m) return +m[1];
+  return /\b(4k|uhd)\b/i.test(t) ? 2160 : 0;
+}
+const isHls = (s) => /\.m3u8(\?|$)/i.test(s.url) || /mpegurl/i.test(s.mime || "");
+
+// Higher quality first, then HLS; Array.sort is stable so ties keep arrival order.
+function rank(streams) {
+  return [...streams].sort((a, b) => quality(b) - quality(a) || isHls(b) - isHls(a));
 }
 
-export async function resolveVod(ref, addons = VOD_ADDONS) {
+// Does the stream answer? HLS must start with #EXTM3U; anything else must give 200/206 on a 2-byte Range. Never throws.
+async function playable(s) {
+  try {
+    if (isHls(s)) {
+      const r = await kino.fetch(s.url, { headers: s.headers, timeoutMs: 6000, maxBytes: 2048 });
+      if (r.error === "too_large") return true;
+      return !!r.ok && /^\s*#EXTM3U/.test(await r.text());
+    }
+    const r = await kino.fetch(s.url, { method: "GET", headers: { ...s.headers, Range: "bytes=0-1" }, timeoutMs: 6000, maxBytes: 2 });
+    return !!r.ok;
+  } catch (e) {
+    return /too_large/.test(String(e && (e.message || e))) && isHls(s);
+  }
+}
+
+async function run(src, parsed) {
+  try {
+    const s = await src.resolve(parsed);
+    return s && s.url ? s : null;
+  } catch { return null; }
+}
+
+// Fast sources in parallel (pool of `concurrency`), stops at `earlyStop` streams, all done, or deadline.
+function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop }) {
+  return new Promise((done) => {
+    const got = [];
+    let next = 0, active = 0, finished = false;
+    const finish = () => { if (!finished) { finished = true; clearTimeout(timer); done(got); } };
+    const timer = setTimeout(finish, deadlineMs);
+    const pump = () => {
+      if (finished) return;
+      if (got.length >= earlyStop || (next >= list.length && active === 0)) return finish();
+      while (active < concurrency && next < list.length) {
+        const src = list[next++];
+        active++;
+        run(src, parsed).then((s) => { if (s && !finished) got.push(s); active--; pump(); });
+      }
+    };
+    pump();
+  });
+}
+
+/** ref (m:<tmdb> | e:<tmdb>:<s>:<e>) -> best stream with the rest as alternatives, or null. Never throws. */
+export async function resolveVod(ref, sources = SOURCES, opts = {}) {
   const r = parseRef(ref);
   if (!r || (r.kind !== "m" && r.kind !== "e")) return null;
-  let imdb;
-  try { imdb = (await tmdbDetails(r.kind === "m" ? "m:" + r.id : "s:" + r.id)).imdb_id; } catch { /* no id */ }
-  if (!imdb) return null;
-  const path = r.kind === "m" ? "movie/" + imdb : "series/" + imdb + ":" + r.season + ":" + r.episode;
-  const found = await makeStremio({ id: "fylmotv-vod", hosts: addons }).streams(path);
-  const streams = [];
-  const seen = new Set();
-  for (const s of found) {
-    if (streams.length >= MAX_STREAMS) break; // tope: no seguir llamando al resolver
-    if (seen.has(s.url)) continue;
-    seen.add(s.url);
-    if (DIRECT.test(s.url)) {
-      const out = { url: s.url, mime: /\.mp4(\?|#|$)/i.test(s.url) ? "video/mp4" : "application/x-mpegURL" };
-      if (s.name) out.label = String(s.name).slice(0, 120);
-      streams.push(out);
-      continue;
+  const parsed = r.kind === "m"
+    ? { kind: "movie", id: r.id }
+    : { kind: "episode", id: r.id, season: r.season, episode: r.episode };
+  const usable = sources.filter((s) => s.kinds.includes(parsed.kind));
+  let streams = await collectFast(usable.filter((s) => !s.slow), parsed, {
+    concurrency: opts.concurrency ?? CONCURRENCY,
+    deadlineMs: opts.deadlineMs ?? DEADLINE_MS,
+    earlyStop: opts.earlyStop ?? EARLY_STOP,
+  });
+  if (!streams.length) {
+    for (const src of usable.filter((s) => s.slow)) { // expensive: one at a time, first hit wins
+      const s = await run(src, parsed);
+      if (s) { streams = [s]; break; }
     }
-    try {
-      const res = await kino.plugins.call("resolver", "resolve", { url: s.url, referer: null });
-      const first = (res && Array.isArray(res.streams) ? res.streams : []).find((x) => x && x.url && x.kind !== "bytes");
-      if (first) streams.push(normalize(first));
-    } catch { /* provider_missing / timeout / needs_browser / dead: skip this stream */ }
   }
   if (!streams.length) return null;
-  const [best, ...rest] = streams; // shortcut: mejor = primero (orden del addon); ordenar por calidad si hace falta
-  return rest.length ? { ...best, alternatives: rest } : best;
+  const [best, ...rest] = rank(streams);
+  const seen = new Set([best.url]);
+  const alts = [...(best.alternatives || []), ...rest.flatMap((s) => [s, ...(s.alternatives || [])])]
+    .filter((a) => a && a.url && !seen.has(a.url) && seen.add(a.url))
+    .slice(0, MAX_ALTS);
+  const all = [best, ...alts];
+  if (opts.verify === false) return { ...best, alternatives: alts };
+  // Verify the top candidates in order, capped (attempts + wall clock) so resolve() stays well under Kino's 20 s.
+  const until = Date.now() + (opts.verifyMs ?? 8000);
+  let pick = null, tried = 0;
+  for (const c of all) {
+    if (Date.now() >= until || tried >= (opts.verifyMax ?? 4)) break;
+    tried++;
+    if (await playable(c)) { pick = c; break; }
+  }
+  if (!pick) { kino.log?.("vod: ningún stream verificó, se devuelve el primero sin verificar"); pick = best; }
+  return { ...pick, alternatives: all.filter((c) => c !== pick) }; // alternatives are NOT verified
 }
