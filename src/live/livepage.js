@@ -3,7 +3,7 @@
 import { shell, navChips, sp } from "../ui/shell.js";
 import { caps } from "../ui/caps.js";
 import { channelGrid } from "./card.js";
-import { readLive, liveCats, liveList } from "./live.js";
+import { readLive, liveCats, liveList, adultCat } from "./live.js";
 
 export const LIVE_TICK = "liveTick";
 const twin = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
@@ -24,7 +24,11 @@ export function liveView(ctx, section) {
   const msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin(es, en) }];
   const content = !loaded ? (state.liveFailed ? msg("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg("liveLoading", "Cargando…", "Loading…"))
     : !items.length ? msg("liveNone", "Sin canales para esta búsqueda.", "No channels for this search.")
-      : [channelGrid(items, tv ? 6 : 3)];
+      : cur === adultCat(kind)
+        // 18+: Kino's own grid with adult items, so Kino's 18+ lock (Ajustes ▸ Control parental) hides them; never our own cards
+        ? [msg("liveAdultNote", "Contenido +18: solo se ve con el código 18+ desbloqueado (Ajustes ▸ Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings ▸ Parental control).")[0],
+          { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, flex: 1, done: true }]
+        : [channelGrid(items, tv ? 6 : 3)];
   const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...(tv ? [] : [navChips(section)]),
     { type: "TextField", key: "liveSearch", kind: "search", maxLines: 1, value: q, ...twin("Buscar canales", "Search channels", "hintText"),

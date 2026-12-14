@@ -20,16 +20,23 @@ export async function ensureLive(kind) {
 }
 /** What is kept, no network (for the pure view). */
 export const readLive = (kind) => mem[kind] || null;
-export const liveCats = (kind) => (mem[kind] ? mem[kind].categories : []);
-/** Channels of [kind] narrowed by `cat` (full id, "tv-deportes") and/or `query` (name substring), as grid cards. */
+/** 18+: tagged in the data, or in the "adultos" category (the Russian list's взрослые group). */
+export const isAdult = (c) => !!c && (c.adult === true || c.cat === "adultos");
+/** The 18+ category of [kind]: its channels show only there, through Kino's own grid (its 18+ lock hides them). */
+export const adultCat = (kind) => `${kind}-adultos`;
+export const liveCats = (kind) => (mem[kind] ? mem[kind].categories : []).map((c) => (c.id === adultCat(kind) ? { ...c, title: `${String(c.title).replace(/ \+18$/, "")} +18` } : c));
+/**
+ * Channels of [kind] narrowed by `cat` (full id, "tv-deportes") and/or `query` (name substring), as grid cards. The 18+ ones
+ * only in their own category (as `adult: true` items): a custom card is not under Kino's 18+ lock, so they never reach one.
+ */
 export function liveList(kind, { cat, query } = {}) {
   const d = mem[kind];
   if (!d) return [];
-  const q = norm(query);
-  return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat))
+  const q = norm(query), adult = cat === adultCat(kind);
+  return d.channels.filter((c) => isAdult(c) === adult && (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat))
     .map(card);
 }
-const card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo });
+const card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo, ...(isAdult(c) ? { adult: true } : {}) });
 let preview = null;
 /** The home preview (20 channels per kind, one small gzip JSON): downloaded once and kept; null when it never came in. Never throws. */
 export async function ensureLivePreview() {
