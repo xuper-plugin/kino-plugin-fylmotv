@@ -1529,8 +1529,11 @@ function channelCard(ch, { w } = {}) {
   ] };
 }
 var channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, flex: 1, children: items.map((c) => channelCard(c)) });
-var channelRail = (key, title, titleEn, items) => ({ type: "Column", key, gap: 8, children: [
-  { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin3(title, titleEn) },
+var channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [
+  { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
+    { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin3(title, titleEn) },
+    ...more ? [{ type: "TextButton", key: key + "-more", ...twin3("Ver todos", "See all", "labelText"), onPressed: more }] : []
+  ] },
   { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: items.map((c) => channelCard(c, { w: 120 })) }
 ] });
 
@@ -1686,13 +1689,13 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false 
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
   const pv = readLivePreview();
-  const liveRow = (id, es, en, list) => {
+  const liveRow = (id, es, en, list, more) => {
     const items = liveCards(list);
-    if (items.length) out.push(channelRail("rail-" + slug2(id), es, en, items));
+    if (items.length) out.push(channelRail("rail-" + slug2(id), es, en, items, more));
   };
-  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
+  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
-  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);
+  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio, "nav.radio");
   const cols = (readColecciones() || []).filter((c) => c.poster);
   if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
@@ -1771,7 +1774,7 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   }] : [railSkeleton(1), railSkeleton(2)]];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...rows] },
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
   return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });

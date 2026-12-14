@@ -118,10 +118,10 @@ export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen =
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
   const pv = readLivePreview();
-  const liveRow = (id, es, en, list) => { const items = liveCards(list); if (items.length) out.push(channelRail("rail-" + slug(id), es, en, items)); };
-  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
+  const liveRow = (id, es, en, list, more) => { const items = liveCards(list); if (items.length) out.push(channelRail("rail-" + slug(id), es, en, items, more)); };
+  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...(topH ? { h: topH } : {}), focus }));
-  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);
+  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio, "nav.radio");
   const cols = (readColecciones() || []).filter((c) => c.poster);
   if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
