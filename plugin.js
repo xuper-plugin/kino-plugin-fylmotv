@@ -973,18 +973,18 @@ function nativeProgress(ix, o) {
 async function nativeStep(ix, o) {
   const parts = ix.base.parts;
   for (; ; ) {
-    const base = sGet(K.importBase) != null;
+    const base2 = sGet(K.importBase) != null;
     const p = int(sGet(K.importPart));
-    const file = base ? parts[p] : pending(ix)[0];
+    const file = base2 ? parts[p] : pending(ix)[0];
     if (!file) {
-      if (base) finishBase(ix);
+      if (base2) finishBase(ix);
       return chunksStatus(ix);
     }
     o.phase = void 0;
     const summary = await nativeRun(file, o);
     if (summary == null) return nativeProgress(ix, o);
-    applySummary(summary, !base);
-    if (base) {
+    applySummary(summary, !base2);
+    if (base2) {
       sSet(K.importPart, p + 1);
       if (p + 1 >= parts.length) finishBase(ix);
     } else {
@@ -1028,14 +1028,14 @@ async function buildTitles(slice, metaById, serversOf2) {
   }
   const blocks = await getAll(blockIds);
   const pages = new Map((await getAll(pageIds)).map((r) => [r.id, r.data && r.data.e]));
-  const res = applyServers(blocks, { servers: slice.flatMap((id) => serversOf2.get(id) || []) }, kinds);
+  const res2 = applyServers(blocks, { servers: slice.flatMap((id) => serversOf2.get(id) || []) }, kinds);
   const writes = /* @__PURE__ */ new Map(), removes = /* @__PURE__ */ new Map();
-  for (const r of res.write) {
+  for (const r of res2.write) {
     const i = titleOfId(r.id);
     if (!writes.has(i)) writes.set(i, []);
     writes.get(i).push(r);
   }
-  for (const rid of res.remove) {
+  for (const rid of res2.remove) {
     const i = titleOfId(rid);
     if (!removes.has(i)) removes.set(i, []);
     removes.get(i).push(rid);
@@ -1049,8 +1049,8 @@ async function buildTitles(slice, metaById, serversOf2) {
       continue;
     }
     const series = kinds[id] === "s";
-    const touched = Object.prototype.hasOwnProperty.call(res.counts, id);
-    const count = touched ? res.counts[id] : od ? int(series ? od.eb : od.vb) : 0;
+    const touched = Object.prototype.hasOwnProperty.call(res2.counts, id);
+    const count = touched ? res2.counts[id] : od ? int(series ? od.eb : od.vb) : 0;
     const pagesBefore = od ? int(od.n) : 0;
     const remove = [...removes.get(id) || []];
     if (!count) {
@@ -1061,11 +1061,11 @@ async function buildTitles(slice, metaById, serversOf2) {
       out.push({ id, records: [], remove, kind: null });
       continue;
     }
-    const keys = series ? touched ? res.keys[id] || [] : storedKeys(od, id, pages) : [];
+    const keys = series ? touched ? res2.keys[id] || [] : storedKeys(od, id, pages) : [];
     const t2 = titleRecord({ ...meta, i: id, k: series ? "s" : "m" }, series ? { eb: count, keys, pages: pagesBefore } : { vb: count, pages: pagesBefore });
     out.push({ id, records: [...writes.get(id) || [], ...t2.records], remove: [...remove, ...t2.remove], kind: series ? "s" : "m", g: meta.g, ok: meta.ok, y: meta.y, l: meta.l });
   }
-  return { out, dropped: res.dropped, skipped: res.skipped };
+  return { out, dropped: res2.dropped, skipped: res2.skipped };
 }
 function unhide(ids) {
   if (!ids.length) return;
@@ -1290,7 +1290,7 @@ var SECTIONS = [
   { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
   { id: "tv", label: "TV", labelEn: "TV" },
   { id: "radio", label: "Radio", labelEn: "Radio" },
-  { id: "4k", label: "4K", labelEn: "4K" }
+  { id: "4k", label: "Contenido 4K", labelEn: "4K Content" }
 ];
 var NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|4k|cat\.[1-5]|kind\.[ms])$/;
 var navSection = (name) => {
@@ -2000,15 +2000,15 @@ function partUrl(d, i) {
   return s.base + noPad(toB64(Uint8Array.from(inner, (c) => c.charCodeAt(0))));
 }
 async function partRange(d, i, a, b) {
-  const base = i * d.partSize;
-  let res;
+  const base2 = i * d.partSize;
+  let res2;
   try {
-    res = await kino.fetch(partUrl(d, i), { headers: { ...d.headers, Range: `bytes=${a - base}-${b - base - 1}` }, timeoutMs: READ_TIMEOUT_MS });
+    res2 = await kino.fetch(partUrl(d, i), { headers: { ...d.headers, Range: `bytes=${a - base2}-${b - base2 - 1}` }, timeoutMs: READ_TIMEOUT_MS });
   } catch {
     throw kino.error("unavailable", "part " + i + " not reachable");
   }
-  if (!res || !res.ok) throw kino.error("unavailable", "part " + i + " answered " + (res && res.status));
-  return res.base64();
+  if (!res2 || !res2.ok) throw kino.error("unavailable", "part " + i + " answered " + (res2 && res2.status));
+  return res2.base64();
 }
 async function fileRange(d, a, b) {
   const P = d.partSize;
@@ -2840,7 +2840,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
     } catch (_) {
     }
   };
-  const get = (k) => {
+  const get2 = (k) => {
     try {
       return kino2.storage.get(k);
     } catch (_) {
@@ -2855,7 +2855,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   };
   function readSnap(tab) {
     try {
-      const o = JSON.parse(get(SNAP_PREFIX + tab) || "null");
+      const o = JSON.parse(get2(SNAP_PREFIX + tab) || "null");
       return o && Date.now() - o.at < SNAP_TTL_MS && o.data && Array.isArray(o.data.rails) ? o.data : null;
     } catch (_) {
       return null;
@@ -2875,14 +2875,14 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   function homeSeed(tab) {
     if (!homeKey || tab !== TAB_IDS[0]) return null;
     try {
-      const o = JSON.parse(get(homeKey) || "null");
+      const o = JSON.parse(get2(homeKey) || "null");
       return o && Array.isArray(o.rows) && o.rows.length ? tabOf({ rows: o.rows }) : null;
     } catch (_) {
       return null;
     }
   }
   const stored2 = () => {
-    const t2 = get(TAB_KEY);
+    const t2 = get2(TAB_KEY);
     return TAB_IDS.includes(t2) ? t2 : null;
   };
   function dataOf(tab) {
@@ -2896,7 +2896,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   }
   const readKeys = () => {
     try {
-      const a = JSON.parse(get(RECENT_KEY) || "[]");
+      const a = JSON.parse(get2(RECENT_KEY) || "[]");
       return Array.isArray(a) ? a.filter((k) => typeof k === "string") : [];
     } catch (_) {
       return [];
@@ -2972,7 +2972,7 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
   }
   function cutShort() {
     try {
-      const o = JSON.parse(get(INFLIGHT_KEY) || "null");
+      const o = JSON.parse(get2(INFLIGHT_KEY) || "null");
       if (!o || typeof o.tab !== "string") return null;
       if (Date.now() - Number(o.at) < INFLIGHT_STALE_MS) return null;
       kino2.storage.remove(INFLIGHT_KEY);
@@ -3391,14 +3391,116 @@ function fourkView(ctx) {
 }
 
 // src/fourk/scraper.js
-async function fourkList(query) {
-  return [];
+var DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json";
+var FALLBACK = "https://4khdhub.one";
+var HUBCLOUD = /(^|\/\/|\.)hubcloud\.[a-z]+\/drive\/[A-Za-z0-9_-]+/;
+var UA = { "User-Agent": "Mozilla/5.0" };
+var MAX2 = 40;
+var dom = null;
+var decode = (s) => String(s || "").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+var strip = (s) => decode(String(s || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+async function get(url) {
+  const r = await kino.fetch(url, { headers: UA, timeoutMs: 8e3 });
+  if (!r || !r.ok) throw new Error("4k http " + (r && r.status));
+  return String(await r.text());
 }
+async function base() {
+  if (dom && Date.now() - dom.at < 36e5) return dom.base;
+  let b = FALLBACK;
+  try {
+    const r = await kino.fetch(DOMAINS_URL, { timeoutMs: 8e3 });
+    const v = r && r.ok ? String((await r.json())["4khdhub"] || "") : "";
+    if (/^https?:\/\/[^/\s]+/.test(v)) b = v.replace(/\/+$/, "");
+  } catch {
+  }
+  dom = { base: b, at: Date.now() };
+  return b;
+}
+var kindOf = (u) => /-series-\d+\/?$/.test(u) ? "s" : "m";
+async function fourkList(query) {
+  const b = await base();
+  const q = String(query || "").trim();
+  const html = await get(q ? `${b}/?s=${encodeURIComponent(q)}` : `${b}/`);
+  const items = [];
+  for (const [, href, chunk] of html.matchAll(/<a href="([^"]+)" class="movie-card"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const title = /movie-card-title">([^<]*)</.exec(chunk)?.[1];
+    if (!title) continue;
+    const year = +(/movie-card-meta">\s*(\d{4})/.exec(chunk)?.[1] || 0) || null;
+    items.push({
+      id: href.replace(/^\/|\/$/g, ""),
+      title: decode(title).trim(),
+      year,
+      poster: /<img[^>]*src="([^"]+)"/.exec(chunk)?.[1] || "",
+      url: b + href,
+      kind: kindOf(href)
+    });
+    if (items.length >= MAX2) break;
+  }
+  return items;
+}
+var res = (s) => (/(\d{3,4})p/.exec(s) || [])[0] || "";
+var hdr = (s) => (/\bDV\b|Dolby ?Vision/i.test(s) ? "DV " : "") + (/HDR/i.test(s) ? "HDR" : /SDR/i.test(s) ? "SDR" : "");
+var join = (...p) => p.map((x) => String(x).trim()).filter(Boolean).join(" \xB7 ");
+var hubcloudHref = (s) => /href="([^"]+)"[^>]*>\s*(?:<span[^>]*>)?\s*Download HubCloud/i.exec(s)?.[1] || "";
 async function fourkDetail(url) {
-  return { title: "", kind: "m", poster: null, items: [] };
+  const html = await get(url);
+  const kind = kindOf(url);
+  const title = decode(strip(/<h1[^>]*class="page-title"[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] || /<title>([^<]*)</.exec(html)?.[1] || "").replace(/ - 4K-HDHub$/, ""));
+  const poster = decode(/property="og:image" content="([^"]+)"/.exec(html)?.[1] || "");
+  const items = [];
+  if (kind === "m") {
+    for (const c of html.split('class="download-item').slice(1)) {
+      const link = hubcloudHref(c);
+      if (!link) continue;
+      const head = strip(/class="flex-1[^>]*>([\s\S]*?)<\/div>/.exec(c)?.[1] || "");
+      const size = /(\d+(?:\.\d+)? ?[GM]B)/.exec(head)?.[1] || "";
+      items.push({ ref: "4k:" + decode(link), label: join(res(head), hdr(head), size) || head.slice(0, 60) });
+    }
+  } else {
+    for (const g of html.split('class="season-item').slice(1)) {
+      const gt = strip(/episode-title">([^<]*)</.exec(g)?.[1] || "");
+      for (const e of g.split('class="episode-download-item"').slice(1)) {
+        const link = hubcloudHref(e);
+        const m = /S(\d+)E(\d+)/i.exec(e);
+        if (!link || !m) continue;
+        const size = /badge-size">([^<]*)</.exec(e)?.[1] || "";
+        items.push({ ref: "4k:" + decode(link), label: join(`T${+m[1]} E${+m[2]}`, res(gt), hdr(gt), size) });
+      }
+    }
+  }
+  return { title, kind, poster, items };
+}
+var b64 = (s) => kino.crypto && typeof kino.crypto.convert === "function" ? kino.crypto.convert(s, "base64", "utf8") : atob(s);
+var rot13 = (s) => s.replace(/[a-z]/gi, (c) => {
+  const k = c <= "Z" ? 65 : 97;
+  return String.fromCharCode((c.charCodeAt(0) - k + 13) % 26 + k);
+});
+async function unwrap(link) {
+  if (HUBCLOUD.test(link)) return link;
+  const html = await get(link);
+  const blob = [...html.matchAll(/s\('o','([A-Za-z0-9+/=]+)'/g)].map((x) => x[1]).join("");
+  if (!blob) return "";
+  const o = JSON.parse(b64(rot13(b64(b64(blob))))).o;
+  return o ? b64(o) : "";
 }
 async function resolve4K(ref) {
-  return null;
+  try {
+    const link = String(ref || "").replace(/^4k:/, "");
+    if (!/^https?:\/\//.test(link)) return null;
+    const url = await unwrap(link);
+    if (!url) return null;
+    const out = await kino.plugins.call("resolver", "resolve", { url, referer: null });
+    const s = (out && Array.isArray(out.streams) ? out.streams : []).find((x) => x && x.url && x.kind !== "bytes");
+    if (!s) return null;
+    const headers = {};
+    if (s.referer) headers.Referer = s.referer;
+    if (Array.isArray(s.headers)) {
+      for (const h of s.headers) if (h && h.name) headers[h.name] = String(h.value);
+    } else if (s.headers && typeof s.headers === "object") Object.assign(headers, s.headers);
+    return { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers };
+  } catch {
+    return null;
+  }
 }
 
 // src/ui/coleccion.js
@@ -3434,9 +3536,9 @@ async function resolvePluto(mediaId, raw) {
     if (!r.ok) return null;
     const j = r.json();
     if (!j?.sessionToken) return null;
-    const base = j.servers?.stitcher || STITCHER;
+    const base2 = j.servers?.stitcher || STITCHER;
     const params = j.stitcherParams || "";
-    const url = `${base}/v2/stitch/hls/channel/${encodeURIComponent(id)}/master.m3u8?${params}${params ? "&" : ""}jwt=${encodeURIComponent(j.sessionToken)}`;
+    const url = `${base2}/v2/stitch/hls/channel/${encodeURIComponent(id)}/master.m3u8?${params}${params ? "&" : ""}jwt=${encodeURIComponent(j.sessionToken)}`;
     return { url, mime: "application/x-mpegURL", label: raw?.name };
   } catch {
     return null;
@@ -3452,13 +3554,13 @@ function mimeFor(url) {
   return "application/x-mpegURL";
 }
 async function getJson(url, timeoutMs) {
-  const res = await kino.fetch(url, { method: "GET", headers: { Accept: "application/json" }, timeoutMs: timeoutMs || 15e3 });
-  if (!res || !res.ok) {
-    const e = new Error("stremio " + (res && res.status) + " " + url);
-    e.status = res && res.status;
+  const res2 = await kino.fetch(url, { method: "GET", headers: { Accept: "application/json" }, timeoutMs: timeoutMs || 15e3 });
+  if (!res2 || !res2.ok) {
+    const e = new Error("stremio " + (res2 && res2.status) + " " + url);
+    e.status = res2 && res2.status;
     throw e;
   }
-  return res.json();
+  return res2.json();
 }
 function makeStremio(cfg2) {
   const hosts = (cfg2.hosts || []).map((h) => String(typeof h === "string" ? h : h.base).replace(/\/+$/, ""));
@@ -3467,9 +3569,9 @@ function makeStremio(cfg2) {
     /** All http streams of /stream/<path>.json across hosts (path e.g. "movie/tt1"); a failing host is skipped. */
     async streams(path) {
       const out = [];
-      for (const base of hosts) {
+      for (const base2 of hosts) {
         try {
-          const body = await getJson(base + "/stream/" + path + ".json", cfg2.streamTimeoutMs);
+          const body = await getJson(base2 + "/stream/" + path + ".json", cfg2.streamTimeoutMs);
           for (const x of Array.isArray(body && body.streams) ? body.streams : []) if (x && httpOk(x.url)) out.push(x);
         } catch (e) {
         }
@@ -3478,9 +3580,9 @@ function makeStremio(cfg2) {
     },
     async resolve(rawId) {
       const id = encodeURIComponent(String(rawId == null ? "" : rawId));
-      for (const base of hosts) {
+      for (const base2 of hosts) {
         try {
-          const body = await getJson(base + "/stream/tv/" + id + ".json", cfg2.streamTimeoutMs);
+          const body = await getJson(base2 + "/stream/tv/" + id + ".json", cfg2.streamTimeoutMs);
           const s = (Array.isArray(body && body.streams) ? body.streams : []).find((x) => x && httpOk(x.url));
           if (!s) continue;
           const out = { url: s.url, mime: mimeFor(s.url) };
@@ -3887,7 +3989,7 @@ async function kindPage(list, from, kind) {
   return { items, next: at < list.length ? String(at) : void 0 };
 }
 function browseTarget(parts) {
-  const decode = (raw) => {
+  const decode2 = (raw) => {
     try {
       return decodeURIComponent(raw);
     } catch {
@@ -3909,7 +4011,7 @@ function browseTarget(parts) {
     tok = parts[2];
     from = 3;
   }
-  const code = codeOfName(decode(parts.slice(from).join(":")));
+  const code = codeOfName(decode2(parts.slice(from).join(":")));
   return code ? { tok, code } : null;
 }
 async function browse(ref, cursor) {
@@ -4075,15 +4177,15 @@ async function tryCopy(sv) {
       ...subs ? { subtitles: [{ lang: "es", url: subs, format: "vtt", label: "Espa\xF1ol" }] } : {}
     } };
   }
-  let res;
+  let res2;
   try {
-    res = await kino.plugins.call("resolver", "resolve", { url: sv[0], referer: sv[4] || null });
+    res2 = await kino.plugins.call("resolver", "resolve", { url: sv[0], referer: sv[4] || null });
   } catch (e) {
     if (e && e.code === "provider_missing") throw resolverMissingError();
     return { state: e && e.code === "timeout" ? "timeout" : "failed" };
   }
-  const s = (res && Array.isArray(res.streams) ? res.streams : []).find((x) => x && x.url && (x.kind !== "bytes" || cleanBytes(x.bytes)));
-  if (!s) return { state: res && res.error === "dead" ? "dead" : "failed" };
+  const s = (res2 && Array.isArray(res2.streams) ? res2.streams : []).find((x) => x && x.url && (x.kind !== "bytes" || cleanBytes(x.bytes)));
+  if (!s) return { state: res2 && res2.error === "dead" ? "dead" : "failed" };
   const headers = {};
   if (s.referer) headers.Referer = s.referer;
   if (Array.isArray(s.headers)) {

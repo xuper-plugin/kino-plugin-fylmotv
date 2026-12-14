@@ -83,7 +83,8 @@ export async function fourkDetail(url) {
   return { title, kind, poster, items };
 }
 
-const b64 = (s) => (typeof atob === "function" ? atob(s) : Buffer.from(s, "base64").toString("latin1"));
+// QuickJS has no atob/Buffer: Kino's native convert first
+const b64 = (s) => (kino.crypto && typeof kino.crypto.convert === "function" ? kino.crypto.convert(s, "base64", "utf8") : atob(s));
 const rot13 = (s) => s.replace(/[a-z]/gi, (c) => { const k = c <= "Z" ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - k + 13) % 26) + k); });
 
 // Pasarela greenmotors: la página trae el destino en base64(rot13(base64(base64(json)))).

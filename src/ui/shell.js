@@ -32,7 +32,7 @@ export const SECTIONS = [
   { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
   { id: "tv", label: "TV", labelEn: "TV" },
   { id: "radio", label: "Radio", labelEn: "Radio" },
-  { id: "4k", label: "4K", labelEn: "4K" },
+  { id: "4k", label: "Contenido 4K", labelEn: "4K Content" },
 ];
 const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|4k|cat\.[1-5]|kind\.[ms])$/;
 /** The section a "nav.<section>" event names, or null for any other event. */
