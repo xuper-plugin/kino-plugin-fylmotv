@@ -1521,18 +1521,10 @@ var twin3 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var slug = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
 function channelCard(ch, { w } = {}) {
   const k = "chan-" + slug(ch.id || ch.ref);
-  const badge2 = {
-    type: "Row",
-    key: k + "-badge",
-    background: "error",
-    radius: "small",
-    padding: { top: 4, bottom: 4, start: 8, end: 8 },
-    positioned: { top: 8, left: 8 },
-    children: [{ type: "Text", key: k + "-badgeT", style: "caption", bold: true, ...twin3("EN VIVO", "LIVE") }]
-  };
-  const face = ch.poster ? [{ type: "Image", key: k + "-logo", url: ch.poster, fit: "contain", h: 96, w: 96, alt: ch.title, altEn: ch.title }, badge2] : [{ type: "Column", key: k + "-ph", h: 96, w: 96, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 8, children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin3(ch.title, ch.title) }] }, badge2];
+  const badge2 = { type: "Text", key: k + "-badge", style: "caption", bold: true, color: "error", ...twin3("\u25CF EN VIVO", "\u25CF LIVE") };
+  const logo = ch.poster ? { type: "Image", key: k + "-logo", url: ch.poster, fit: "contain", h: 80, w: 80, alt: ch.title, altEn: ch.title } : { type: "Column", key: k + "-ph", h: 80, w: 80, mainAxisAlignment: "center", crossAxisAlignment: "center", children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin3(ch.title, ch.title) }] };
   return { type: "Column", key: k, gap: 8, crossAxisAlignment: "center", ...w ? { w } : { flex: 1 }, onTap: { go: { title: { ref: ch.ref, kind: "live", id: ch.id, title: ch.title } } }, children: [
-    { type: "Stack", key: k + "-box", radius: "medium", background: "surface", children: face },
+    { type: "Column", key: k + "-box", radius: "medium", background: "surface", padding: 8, gap: 4, crossAxisAlignment: "center", children: [badge2, logo] },
     { type: "Text", key: k + "-name", style: "caption", maxLines: 2, ...twin3(ch.title, ch.title) }
   ] };
 }
