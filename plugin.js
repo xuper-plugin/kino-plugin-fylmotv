@@ -73,6 +73,18 @@ function makeStremio(cfg) {
   const hosts = (cfg.hosts || []).map((h) => String(typeof h === "string" ? h : h.base).replace(/\/+$/, ""));
   return {
     id: cfg.id,
+    /** All http streams of /stream/<path>.json across hosts (path e.g. "movie/tt1"); a failing host is skipped. */
+    async streams(path) {
+      const out = [];
+      for (const base of hosts) {
+        try {
+          const body = await getJson(base + "/stream/" + path + ".json", cfg.streamTimeoutMs);
+          for (const x of Array.isArray(body && body.streams) ? body.streams : []) if (x && httpOk(x.url)) out.push(x);
+        } catch (e) {
+        }
+      }
+      return out;
+    },
     async resolve(rawId) {
       const id = encodeURIComponent(String(rawId == null ? "" : rawId));
       for (const base of hosts) {
@@ -173,6 +185,52 @@ async function tmdbEpisodes(ref) {
   return { series: info(tv, "s"), episodes: episodes2 };
 }
 
+// src/vod/resolve.js
+var VOD_ADDONS = ["https://torrentio.strem.fun", "https://torrentsdb.com"];
+var DIRECT = /\.(m3u8|mp4)(\?|#|$)/i;
+function normalize(s) {
+  const headers = {};
+  if (s.referer) headers.Referer = s.referer;
+  if (Array.isArray(s.headers)) {
+    for (const h of s.headers) if (h && h.name) headers[h.name] = String(h.value);
+  } else if (s.headers && typeof s.headers === "object") Object.assign(headers, s.headers);
+  const out = { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4" };
+  if (s.server) out.label = String(s.server);
+  if (Object.keys(headers).length) out.headers = headers;
+  return out;
+}
+async function resolveVod(ref, addons2 = VOD_ADDONS) {
+  const r = parseRef2(ref);
+  if (!r || r.kind !== "m" && r.kind !== "e") return { streams: [] };
+  let imdb;
+  try {
+    imdb = (await tmdbDetails(r.kind === "m" ? "m:" + r.id : "s:" + r.id)).imdb_id;
+  } catch {
+  }
+  if (!imdb) return { streams: [] };
+  const path = r.kind === "m" ? "movie/" + imdb : "series/" + imdb + ":" + r.season + ":" + r.episode;
+  const found = await makeStremio({ id: "fylmotv-vod", hosts: addons2 }).streams(path);
+  const streams = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const s of found) {
+    if (seen.has(s.url)) continue;
+    seen.add(s.url);
+    if (DIRECT.test(s.url)) {
+      const out = { url: s.url, mime: /\.mp4(\?|#|$)/i.test(s.url) ? "video/mp4" : "application/x-mpegURL" };
+      if (s.name) out.label = String(s.name).slice(0, 120);
+      streams.push(out);
+      continue;
+    }
+    try {
+      const res = await kino.plugins.call("resolver", "resolve", { url: s.url, referer: null });
+      const first = (res && Array.isArray(res.streams) ? res.streams : []).find((x) => x && x.url && x.kind !== "bytes");
+      if (first) streams.push(normalize(first));
+    } catch {
+    }
+  }
+  return { streams };
+}
+
 // src/plugin.js
 function parseRef2(ref) {
   const [kind, ...p] = String(ref || "").split(":");
@@ -208,6 +266,7 @@ async function resolve(ref) {
     if (provider === "public8934") return await resolvePublicIptv(r.id, {});
     return null;
   }
+  if (r.kind === "m" || r.kind === "e") return await resolveVod(ref);
   return null;
 }
 async function screen() {

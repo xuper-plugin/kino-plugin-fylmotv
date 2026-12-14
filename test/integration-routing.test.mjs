@@ -28,10 +28,10 @@ test("tv:public8934 -> public iptv (not pluto)", async () => {
   await resolve("tv:public8934:x");
   assert.ok(!u.some((x) => /pluto\.tv/.test(x)));
 });
-test("tv unknown provider and VOD -> null", async () => {
+test("tv unknown provider -> null, VOD -> streams list", async () => {
   mock();
   assert.equal(await resolve("tv:zzz:1"), null);
-  assert.equal(await resolve("m:123"), null);
+  assert.ok(Array.isArray((await resolve("m:123")).streams));
 });
 test("search -> TMDB", async () => {
   const u = mock();

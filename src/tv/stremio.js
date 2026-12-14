@@ -24,6 +24,17 @@ export function makeStremio(cfg) {
   const hosts = (cfg.hosts || []).map((h) => String(typeof h === "string" ? h : h.base).replace(/\/+$/, ""));
   return {
     id: cfg.id,
+    /** All http streams of /stream/<path>.json across hosts (path e.g. "movie/tt1"); a failing host is skipped. */
+    async streams(path) {
+      const out = [];
+      for (const base of hosts) {
+        try {
+          const body = await getJson(base + "/stream/" + path + ".json", cfg.streamTimeoutMs);
+          for (const x of Array.isArray(body && body.streams) ? body.streams : []) if (x && httpOk(x.url)) out.push(x);
+        } catch (e) { /* 404 / network: next host */ }
+      }
+      return out;
+    },
     async resolve(rawId) {
       const id = encodeURIComponent(String(rawId == null ? "" : rawId));
       for (const base of hosts) {

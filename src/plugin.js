@@ -1,6 +1,7 @@
 import { resolveRadio } from "./radio/tunein.js";
 import { resolvePluto } from "./tv/pluto.js";
 import { resolvePublicIptv } from "./tv/publicIptv.js";
+import { resolveVod } from "./vod/resolve.js";
 import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes } from "./vod/tmdb.js";
 
 // Refs: tv:<id> | radio:<id> | m:<tmdbId> | s:<tmdbId> | e:<tmdbId>:<season>:<episode> | browse:<id>
@@ -33,7 +34,8 @@ export async function resolve(ref) {
     if (provider === "public8934") return await resolvePublicIptv(r.id, {});
     return null;
   }
-  return null; // TODO Task 7: resolveVod (kinds m / e)
+  if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: { streams: [] }
+  return null;
 }
 export async function screen() { return null; }
 export async function screenEvent() { return null; }
