@@ -1307,21 +1307,18 @@ var searchGo = (c) => {
 var twin = (es, en, k = "labelText") => ({ [k]: es, [k + "En"]: en });
 var mark = (h) => ({ type: "Image", key: "wordmark", url: wordmark(), aspect: WORDMARK_ASPECT, fit: "contain", h, alt: "FYLMOTV", altEn: "FYLMOTV" });
 var iconButton = (key, icon, es, en, onPressed) => ({ type: "IconButton", key, icon, ...twin(es, en), ...twin(es, en, "tooltip"), onPressed });
-function pill(top, left) {
-  return {
-    type: "Row",
-    key: "menuPill",
-    gap: 4,
-    crossAxisAlignment: "center",
-    padding: { top: 0, bottom: 0, start: 12, end: 8 },
-    h: PILL_H,
-    radius: "full",
-    background: "surface",
-    onTap: "nav.menu",
-    ...twin("Men\xFA", "Menu", "tooltip"),
-    positioned: { top, left },
-    children: [mark(24), { type: "Icon", key: "pillChevron", name: "expand_more" }]
-  };
+function navChips(section2) {
+  return { type: "SingleChildScrollView", key: "navChips", direction: "horizontal", children: [
+    { type: "Row", key: "navChipsRow", gap: 8, children: SECTIONS.map((s) => ({
+      type: "Row",
+      key: "chip." + s.id,
+      radius: "full",
+      padding: { top: 12, bottom: 12, start: 12, end: 12 },
+      background: s.id === section2 ? "primary" : "surface",
+      onTap: "nav." + s.id,
+      children: [{ type: "Text", key: "chipT." + s.id, style: "label", ...twin(s.label, s.labelEn, "text") }]
+    })) }
+  ] };
 }
 function searchHolder(top, right, SEARCH) {
   return {
@@ -1374,7 +1371,7 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
       { type: "Spacer", key: "cineTop", h: snap(head) },
       { type: "Column", key: "cineContent", flex: 1, padding: { start: sp(insets.left), end: sp(insets.right), bottom: sp(insets.bottom) }, children: nodes }
     ] }] : nodes;
-    const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [pill(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
+    const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [{ ...mark(32), key: "headerLogo", positioned: { top, left: insets.left + 12 } }, refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
     return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
   }
@@ -1389,7 +1386,6 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
     leading: { type: "IconButton", key: "close", icon: "arrow_back", ...twin("Atr\xE1s", "Back"), onPressed: leading || root.onBack || { go: { close: true } } },
     title: mark(32),
     actions: [
-      iconButton("menuButton", "list", "Men\xFA", "Menu", "nav.menu"),
       refreshButton(),
       iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
       iconButton("settingsButton", "settings", "Ajustes", "Settings", "openSettings")
@@ -1668,7 +1664,7 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   }] : [railSkeleton(1), railSkeleton(2)]];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: rows },
+    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
   return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });

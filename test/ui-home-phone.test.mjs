@@ -95,21 +95,21 @@ test("homeView: rows in order, wide history, Top 10 with numbers, new-episode ba
   const kept = nodes(homeView({ ...ctx(true), device: "tv" }, full())).some((n) => n.key === "rail-seen");
   void kept;
   const noHist = nodes(homeView(ctx(true), noSeen(full()))).find((n) => n.key === "homeRows");
-  assert.deepEqual(noHist.children.map((n) => n.key), ["top10", "rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
+  assert.deepEqual(noHist.children.map((n) => n.key), ["navChips", "top10", "rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
   // the history row itself (wide cards, the episode as a badge) where the hero does not show it: a history with no backdrop
   const bare = { ...full(), rows: full().rows.map((r) => (r.id === "seen" ? { ...r, items: r.items.map(({ backdrop, ...c }) => c) } : r)) };
   const col2 = nodes(homeView(ctx(true), bare)).find((n) => n.key === "homeRows");
-  assert.deepEqual(col2.children.map((n) => n.key), ["rail-seen", "top10", "rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
-  const seen = col2.children[0];
+  assert.deepEqual(col2.children.map((n) => n.key), ["navChips", "rail-seen", "top10", "rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
+  const seen = col2.children[1];
   assert.deepEqual(seen.items[0].badges, ["T1 · E2"]);
-  const news = col2.children[2];
+  const news = col2.children[3];
   assert.ok(news.items.every((i) => i.badges && i.badges[0] === "T2 · E5"));
   assert.ok(news.items.every((i) => !i.backdrop), "a rail of posters");
-  const top = nodes(col2.children[1]);
+  const top = nodes(col2.children[2]);
   const numbers = top.filter((n) => n.key && n.key.startsWith("topN-"));
   assert.deepEqual(numbers.map((n) => n.alt), range(1, 10).map(String), "the numbers 1 to 10, drawn as outlined pictures");
   assert.ok(numbers.every((n) => n.type === "Image" && n.url.startsWith("data:image/png;base64,")));
-  const mood = nodes(col2.children[3]).filter((n) => n.key && n.key.startsWith("mood-") && n.onTap);
+  const mood = nodes(col2.children[4]).filter((n) => n.key && n.key.startsWith("mood-") && n.onTap);
   assert.deepEqual(mood.map((n) => n.onTap.go.browse.ref), ["13", "10", "19", "22", "17", "23"].map((c) => "browse:g:a:" + c));
 });
 
@@ -118,7 +118,7 @@ test("homeView: no history and no Top 10 leave those rows out; moods stay", () =
   d.rows = d.rows.filter((r) => r.id !== "seen");
   d.rows[0].items = d.rows[0].items.slice(0, 5);
   const col = nodes(homeView(ctx(true), d)).find((n) => n.key === "homeRows");
-  assert.deepEqual(col.children.map((n) => n.key), ["rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
+  assert.deepEqual(col.children.map((n) => n.key), ["navChips", "rail-home_4", "moods", "rail-home_5", "rail-recent", "rail-cat_1"]);
 });
 
 test("homeView: the hero's buttons play and open the title; a tap on the slide opens it", () => {
@@ -134,7 +134,7 @@ test("homeView: the hero's buttons play and open the title; a tap on the slide o
 test("homeView: nothing is hidden under the floating controls or the system bars", () => {
   const tree = homeView(ctx(true), noSeen(full()));
   const all = nodes(tree);
-  const pill = all.find((n) => n.key === "menuPill");
+  const pill = all.find((n) => n.key === "headerLogo");
   assert.ok(pos(pill).top >= INSETS.top + 8);
   assert.ok(pos(pill).left >= INSETS.left + 8);
   const holder = all.find((n) => n.key === "searchHolder");
@@ -221,7 +221,7 @@ test("phone home through the plugin: open asks for the data, the timer loads it,
   const all = nodes(tree);
   assert.deepEqual(all.filter((n) => n.key && n.key.startsWith("watch-")).map((n) => n.key), ["watch-m1", "watch-m2", "watch-m3", "watch-m4", "watch-m5"]);
   const col = all.find((n) => n.key === "homeRows");
-  assert.deepEqual(col.children.map((n) => n.key).slice(0, 4), ["top10", "rail-home_4", "moods", "rail-home_5"]);
+  assert.deepEqual(col.children.map((n) => n.key).slice(0, 5), ["navChips", "top10", "rail-home_4", "moods", "rail-home_5"]);
   assert.ok(col.children.find((n) => n.key === "rail-home_4").items.every((i) => /^T\d+ · E\d+$/.test(i.badges[0])), "the latest episode as the badge");
   state = { ...state, ...(await plugin.screenEvent(ev("nav.home", state))).state };
   assert.ok(!state.homeLoad, "the data in memory is not read again");

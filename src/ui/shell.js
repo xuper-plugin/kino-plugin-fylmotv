@@ -52,12 +52,12 @@ const twin = (es, en, k = "labelText") => ({ [k]: es, [k + "En"]: en });
 const mark = (h) => ({ type: "Image", key: "wordmark", url: wordmark(), aspect: WORDMARK_ASPECT, fit: "contain", h, alt: "FYLMOTV", altEn: "FYLMOTV" });
 const iconButton = (key, icon, es, en, onPressed) => ({ type: "IconButton", key, icon, ...twin(es, en), ...twin(es, en, "tooltip"), onPressed });
 
-/** The phone's floating menu pill: wordmark and a chevron on a rounded surface, one press opens the menu. */
-function pill(top, left) {
-  return { type: "Row", key: "menuPill", gap: 4, crossAxisAlignment: "center", padding: { top: 0, bottom: 0, start: 12, end: 8 }, h: PILL_H,
-    radius: "full", background: "surface", onTap: "nav.menu", ...twin("Menú", "Menu", "tooltip"),
-    positioned: { top, left },
-    children: [mark(24), { type: "Icon", key: "pillChevron", name: "expand_more" }] };
+/** The phone's category chips: a horizontal row, one per section, the current one in the primary color. */
+export function navChips(section) {
+  return { type: "SingleChildScrollView", key: "navChips", direction: "horizontal", children: [
+    { type: "Row", key: "navChipsRow", gap: 8, children: SECTIONS.map((s) => ({ type: "Row", key: "chip." + s.id, radius: "full",
+      padding: { top: 12, bottom: 12, start: 12, end: 12 }, background: s.id === section ? "primary" : "surface", onTap: "nav." + s.id,
+      children: [{ type: "Text", key: "chipT." + s.id, style: "label", ...twin(s.label, s.labelEn, "text") }] })) }] };
 }
 
 /** The phone's Search: a round 40 dp holder (positioned) around the button, left of Kino's Close. */
@@ -113,7 +113,7 @@ export function shell(ctx, { section = "home", body, root = {}, inset = true, ba
       { type: "Column", key: "cineContent", flex: 1, padding: { start: sp(insets.left), end: sp(insets.right), bottom: sp(insets.bottom) }, children: nodes }] }] : nodes;
     const floating = tv
       ? [{ ...tvNav(section, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }]
-      : [pill(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
+      : [{ ...mark(32), key: "headerLogo", positioned: { top, left: insets.left + 12 } }, refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     // TV: a ramp over the backdrop behind the nav so its tabs read over a light picture; under the body (the head's title stays clear)
     const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
     return { type: "Scaffold", ...(c.immersive ? { immersive: true } : {}), ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
@@ -125,7 +125,7 @@ export function shell(ctx, { section = "home", body, root = {}, inset = true, ba
   const appBar = { type: "AppBar", mergeWithKinoBar: true, dense: true, divider: false,
     leading: { type: "IconButton", key: "close", icon: "arrow_back", ...twin("Atrás", "Back"), onPressed: leading || root.onBack || { go: { close: true } } },
     title: mark(32),
-    actions: [iconButton("menuButton", "list", "Menú", "Menu", "nav.menu"), refreshButton(), iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
+    actions: [refreshButton(), iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
       iconButton("settingsButton", "settings", "Ajustes", "Settings", "openSettings")] };
   return { type: "Scaffold", ...root, appBar, body: { type: "Column", key: "cine", children: nodes } };
 }

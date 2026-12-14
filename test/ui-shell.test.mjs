@@ -13,7 +13,7 @@ import { key, release } from "./helpers.mjs";
 import { caps } from "../src/ui/caps.js";
 import { wordmark } from "../src/ui/brand.js";
 import { LOGO } from "../src/logo.js";
-import { shell, navSection, SECTIONS } from "../src/ui/shell.js";
+import { shell, navSection, SECTIONS, navChips } from "../src/ui/shell.js";
 import { menuView } from "../src/ui/menu.js";
 import { screen, screenEvent } from "../src/plugin.js";
 
@@ -87,12 +87,12 @@ test("phone immersive: Kino's bar and Close are Kino's, the pill and Search clea
   const all = nodes(tree);
   assert.ok(!all.some(isClose), "no Close of ours");
   assert.ok(!all.some((n) => n.type === "AppBar"));
-  const pill = all.find((n) => n.key === "menuPill");
-  assert.ok(pill, "the menu pill");
-  assert.equal(pill.onTap, "nav.menu");
+  const pill = all.find((n) => n.key === "headerLogo");
+  assert.ok(pill, "the header logo");
+  assert.ok(!pill.onTap && !all.some((n) => n.key === "menuPill"), "no menu pill");
   assert.ok(pos(pill).top >= INSETS.top + 8);
   assert.ok(pos(pill).left >= INSETS.left + 8);
-  assert.ok(nodes(pill).some((n) => n.type === "Image" && n.url === wordmark()), "the wordmark is in the pill");
+  assert.ok(pill.type === "Image" && pill.url === wordmark(), "the wordmark is the header logo");
   const holder = all.find((n) => n.key === "searchHolder");
   assert.ok(holder && nodes(holder).some((n) => n.key === "searchButton" && n.onPressed.go.searchScreen === true), "Search");
   assert.ok(pos(holder).right >= INSETS.right + 56, "left of Kino's Close");
@@ -107,7 +107,7 @@ test("phone without immersive: one merged bar with the wordmark, a menu button a
   assert.ok(tree.appBar.leading && tree.appBar.leading.onPressed.go.close, "a leading that really exits");
   const inBar = nodes(tree.appBar);
   assert.ok(inBar.some((n) => n.type === "Image" && n.url === wordmark()));
-  assert.ok(inBar.some((n) => n.key === "menuButton" && n.onPressed === "nav.menu"));
+  assert.ok(!inBar.some((n) => n.key === "menuButton"), "no menu button");
   assert.ok(inBar.some((n) => n.key === "searchButton" && n.onPressed.go.searchScreen === true));
 });
 
@@ -177,10 +177,10 @@ test("routing: the resolver gate and settings stay std's; the catalog goes throu
   assert.ok(!gate.immersive, "the resolver gate is std's");
   assert.ok(nodes(gate).some((n) => n.onPressed && n.onPressed.go && n.onPressed.go.installPlugin));
   const settings = await screen({ state, ...phoneCtx(true), installed, route: { name: "settings", params: {} } });
-  assert.ok(!settings.immersive && !nodes(settings).some((n) => n.key === "menuPill"));
+  assert.ok(!settings.immersive && !nodes(settings).some((n) => n.key === "headerLogo"));
   const home = await screen({ state, ...phoneCtx(true), installed, route: main });
   assert.equal(home.immersive, true);
-  assert.ok(nodes(home).some((n) => n.key === "menuPill"));
+  assert.ok(nodes(home).some((n) => n.key === "headerLogo"));
   assert.deepEqual(checkScreenTree(home, "es", undefined, { apiVersion: 35 }).dropped, []);
 });
 
@@ -217,12 +217,12 @@ test("nav events set the section; the menu section lists the destinations", asyn
 
 const flat = (t, out = []) => { if (Array.isArray(t)) { for (const x of t) flat(x, out); return out; } if (!t || typeof t !== "object") return out; if (typeof t.type === "string") out.push(t); for (const v of Object.values(t)) if (v && typeof v === "object") flat(v, out); return out; };
 
-test("the pill's padding is read by Kino (start / end), not dropped as left / right", () => {
-  const tree = shell(phoneCtx(true), { section: "home", body: BODY });
-  const r = checkScreenTree(tree, "es", undefined, { apiVersion: 35 });
-  assert.deepEqual(r.dropped, []);
-  const pill = flat(r.tree).find((n) => n.key === "menuPill");
-  assert.deepEqual(pill.style.padding, { top: 0, end: 8, bottom: 0, start: 12 });
+test("phone chips: one per section, the current one is primary", () => {
+  const c = navChips("kind.m");
+  const chips = nodes(c).filter((n) => typeof n.onTap === "string" && n.onTap.startsWith("nav."));
+  assert.equal(chips.length, SECTIONS.length);
+  for (const id of ["home", "kind.m", "kind.s", "cat.1", "explore", "seen"]) assert.ok(chips.some((n) => n.onTap === "nav." + id), id);
+  assert.deepEqual(chips.filter((n) => n.background === "primary").map((n) => n.onTap), ["nav.kind.m"]);
 });
 
 test("immersive phone: the body clears the bottom and side insets, not only the top", () => {
@@ -258,11 +258,10 @@ test("the section screens carry no std tab bar of their own", async () => {
   assert.ok(!nodes(tree).some((n) => n.type === "TabBar" || n.key === "tabsRow"));
 });
 
-test("the brand: only the MEGAVIDEO wordmark (24 dp in the pill, 32 in the bar and the TV nav), no logo icon; the pill stays in the top band", () => {
-  const pill = nodes(shell(phoneCtx(true), { section: "home", body: BODY })).find((n) => n.key === "menuPill");
-  assert.equal(pill.h, 48);
-  assert.equal(pill.children[0].url, wordmark());
-  assert.equal(pill.children[0].h, 24);
+test("the brand: only the MEGAVIDEO wordmark (32 dp as the header logo, 32 in the bar and the TV nav), no logo icon; the pill stays in the top band", () => {
+  const pill = nodes(shell(phoneCtx(true), { section: "home", body: BODY })).find((n) => n.key === "headerLogo");
+  assert.equal(pill.url, wordmark());
+  assert.equal(pill.h, 32);
   const holder = nodes(shell(phoneCtx(true), { section: "home", body: BODY })).find((n) => n.key === "searchHolder");
   assert.equal(pos(holder).top, pos(pill).top, "Search on the pill's line");
   const bar = nodes(shell(phoneCtx(false), { section: "home", body: BODY }).appBar.title);

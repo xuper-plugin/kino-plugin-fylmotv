@@ -110,7 +110,7 @@ test("a category section's hero is its newest titles with a backdrop; its rows a
 test("a section with no titles says so (and still has the shell)", () => {
   const tree = sectionView(ctx("phone", ON), full(), "cat.3");
   assert.ok(nodes(tree).some((n) => n.key === "sectionEmpty"));
-  assert.ok(nodes(tree).some((n) => n.key === "menuPill"));
+  assert.ok(nodes(tree).some((n) => n.key === "headerLogo"));
   assert.deepEqual(check(tree).dropped, []);
 });
 
@@ -251,7 +251,7 @@ test("the nav events through the plugin: each section loads the data, draws its 
     }
     const tree = await draw(plugin, state);
     assert.deepEqual(check(tree).dropped, [], name);
-    assert.ok(nodes(tree).some((n) => n.key === "menuPill"), name);
+    assert.ok(nodes(tree).some((n) => n.key === "headerLogo"), name);
     assert.ok(!nodes(tree).some((n) => n.key === "tabsRow" || n.type === "TabBar"), "no std tabs");
     if (section === "kind.m") assert.ok(nodes(tree).filter((n) => n.type === "titleRail").every((r) => r.items.every((i) => i.kind === "movie")));
     if (section === "seen") assert.ok(nodes(tree).some((n) => n.key === "seenEmpty"), "nothing played yet");
@@ -277,7 +277,7 @@ test("from Explorar a nav event pops the page and picks the section; Explorar it
   const push = await plugin.screenEvent(ev("nav.explore", state));
   state = { ...state, ...push.state };
   const tree = await plugin.screen({ ...ctx("phone", ON), state, installed, route: explore });
-  assert.ok(nodes(tree).some((n) => n.key === "menuPill") && nodes(tree).some((n) => n.key === "exFilters"), "filters in the Cine shell");
+  assert.ok(nodes(tree).some((n) => n.key === "headerLogo") && nodes(tree).some((n) => n.key === "exFilters"), "filters in the Cine shell");
   assert.deepEqual(check(tree).dropped, []);
   const tv = await plugin.screen({ ...ctx("tv", ON), state, installed, route: explore });
   assert.equal(nodes(tv).find((n) => n.type === "tabs").value, "explore", "Explorar is the active tab of the TV nav");
@@ -448,7 +448,7 @@ test("nav names: only the five categories; a section the state names wrongly is 
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state, homeLoad: false };
   for (const section of ["cat.9", "kind.x", "explore", 7, "nope"]) {
     const t = await draw(plugin, { ...state, section });
-    assert.ok(nodes(t).some((n) => n.key === "menuPill"), String(section));
+    assert.ok(nodes(t).some((n) => n.key === "headerLogo"), String(section));
     assert.ok(!nodes(t).some((n) => n.key === "heroSkeleton"), "not a loading screen: " + section);
     assert.ok(!t.every || ![].concat(t.every).some((e) => /^homeTick/.test(e.event)), "no load timer: " + section);
   }

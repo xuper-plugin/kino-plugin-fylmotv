@@ -1,7 +1,7 @@
 // The Cine home on the phone: the hero carousel edge to edge under the floating pill and Search, then the rows. It is a pure view
 // of `data` (src/data/home.js loads it by an event); without data it draws skeletons, or a retry banner when the load failed.
 import { caps } from "./caps.js";
-import { shell, snap, sp } from "./shell.js";
+import { shell, snap, sp, navChips } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
 import { homeRows } from "./rows.js";
 
@@ -80,7 +80,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
       : [railSkeleton(1), railSkeleton(2)])];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || (ctx && ctx.device === "tv") ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: rows },
+    { type: "Column", key: "homeRows", gap: 24, padding: side, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
   return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });
