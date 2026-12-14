@@ -326,7 +326,7 @@ function chunkChanges(doc) {
     if (t2 && typeof t2 === "object" && idOf(t2.i)) titles2.push(metaOf(doc, t2));
     else skipped++;
   }
-  const servers = [];
+  const servers2 = [];
   for (const r of Array.isArray(doc.servers) ? doc.servers : []) {
     const sv = Array.isArray(r) && idOf(r[0]) && r[1] == null === (r[2] == null) ? expandServer(pre, [r[3], r[4], r[5], r[7]]) : null;
     if (!sv) {
@@ -334,9 +334,9 @@ function chunkChanges(doc) {
       continue;
     }
     const [url, lang, qmask, kbps, referer, host] = sv;
-    servers.push({ titleId: String(r[0]), season: r[1] == null ? null : r[1], episode: r[2] == null ? null : r[2], url, lang, qmask, kbps, referer, host, alive: r[6] ? 1 : 0 });
+    servers2.push({ titleId: String(r[0]), season: r[1] == null ? null : r[1], episode: r[2] == null ? null : r[2], url, lang, qmask, kbps, referer, host, alive: r[6] ? 1 : 0 });
   }
-  return { titles: titles2, servers, skipped };
+  return { titles: titles2, servers: servers2, skipped };
 }
 var ID = /^([ve]):(.+):(\d+)$/;
 function applyServers(blocks, changes, kinds = {}) {
@@ -3391,9 +3391,9 @@ function parts(label2) {
     ep: /^T(\d+) E(\d+)/.exec(label2)
   };
 }
-var playRank = (it) => it.stream === true ? 0 : it.stream === false ? 2 : 1;
+var playRank = (it) => it.stream === true ? 0 : 1;
 function ordered(items, series) {
-  const xs = items.map((it, i) => ({ it, i, p: parts(it.label) }));
+  const xs = items.filter((it) => it.stream !== false).map((it, i) => ({ it, i, p: parts(it.label) }));
   xs.sort(series ? (a, b) => (a.p.ep && b.p.ep ? +a.p.ep[1] - +b.p.ep[1] || +a.p.ep[2] - +b.p.ep[2] : 0) || a.i - b.i : (a, b) => playRank(a.it) - playRank(b.it) || b.p.res - a.p.res || a.p.bytes - b.p.bytes || a.i - b.i);
   return xs;
 }
@@ -3412,19 +3412,16 @@ function detail(d, failed) {
     const [title, ...rest] = series ? String(it.label).split(" \xB7 ") : [p.head, p.size];
     const sub = rest.filter(Boolean).join(" \xB7 ");
     const res2 = p.res >= 2160 ? "4K" : p.res ? p.res + "p" : "";
-    const dl = it.stream === false;
-    const subEs = [sub, dl ? "Solo descarga" : ""].filter(Boolean).join(" \xB7 "), subEn = [sub, dl ? "Download only" : ""].filter(Boolean).join(" \xB7 ");
     return {
       type: "ListTile",
       key: "fourkPlay-" + i,
       ...twin8(title, title, "title"),
-      ...subEs ? { subtitle: subEs, subtitleEn: subEn } : {},
-      leading: { type: "Icon", key: "fourkPlayI-" + i, name: dl ? "download" : "play", color: dl ? "muted" : "primary" },
+      ...sub ? twin8(sub, sub, "subtitle") : {},
+      leading: { type: "Icon", key: "fourkPlayI-" + i, name: "play", color: "primary" },
       ...res2 ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin8(res2, res2) } } : {},
-      ...dl ? {} : { onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } } }
+      onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } }
     };
   });
-  const someDl = rows.some(({ it }) => it.stream === false);
   return [
     { type: "Row", key: "fourkHead", gap: 16, crossAxisAlignment: "start", children: [
       {
@@ -3445,21 +3442,17 @@ function detail(d, failed) {
         ...badges.length ? [{ type: "Row", key: "fourkBadges", gap: 8, wrap: true, children: badges }] : []
       ] }
     ] },
-    { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin8(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
-    ...someDl ? [{
-      type: "Text",
-      key: "fourkPickHint",
-      style: "caption",
-      color: "muted",
-      ...twin8("Las copias marcadas \xABSolo descarga\xBB no se pueden ver en l\xEDnea: elige una con \u25B6.", "Copies marked \u201CDownload only\u201D cannot be streamed: pick one with \u25B6.")
-    }] : series ? [] : [{
-      type: "Text",
-      key: "fourkPickHint",
-      style: "caption",
-      color: "muted",
-      ...twin8("Las copias m\xE1s livianas cargan antes y funcionan en m\xE1s equipos.", "Lighter copies start sooner and play on more devices.")
-    }],
-    { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles }
+    ...tiles.length ? [
+      { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin8(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
+      ...series ? [] : [{
+        type: "Text",
+        key: "fourkPickHint",
+        style: "caption",
+        color: "muted",
+        ...twin8("Las copias m\xE1s livianas cargan antes y funcionan en m\xE1s equipos.", "Lighter copies start sooner and play on more devices.")
+      }],
+      { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles }
+    ] : [msg("fourkNoPlay", "Este t\xEDtulo no tiene copias para ver en l\xEDnea ahora.", "This title has no copies to stream right now.")]
   ];
 }
 function list(state, tv) {
@@ -3601,15 +3594,38 @@ async function fourkDetail(url) {
 }
 var PROBE_MAX = 12;
 var PROBE_MS = 3e3;
-var R2 = /r2\.cloudflarestorage\.com/;
+var R2 = /https:\/\/[a-z0-9]+\.r2\.cloudflarestorage\.com\/[^"'\s<>]+/g;
+var WORKER_FILE = /<a[^>]+href="(https:\/\/[^"]+\.workers\.dev\/[^"]+)"[^>]*>(?:(?!<\/a>)[\s\S])*?Download File/gi;
+var BROWSER = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36" };
 var DOWNLOAD_ONLY = /^https?:\/\/video-downloads\.googleusercontent\.com\//;
+async function servers(hub, timeoutMs) {
+  const gen2 = /var url\s*=\s*'(https?:\/\/[^']+)'/.exec(await get(hub, timeoutMs))?.[1];
+  if (!gen2) return null;
+  const r = await kino.fetch(gen2, { headers: { ...UA, Referer: hub }, timeoutMs });
+  if (!r || !r.ok) return null;
+  const html = String(await r.text());
+  return { r2: [...new Set((html.match(R2) || []).map(decode))], workers: [...html.matchAll(WORKER_FILE)].map((m) => decode(m[1])) };
+}
+async function ranged(url, timeoutMs) {
+  try {
+    const r = await kino.fetch(url, { headers: { ...BROWSER, Range: "bytes=0-0" }, timeoutMs, maxBytes: 1 });
+    return !!r && r.status === 206;
+  } catch {
+    return false;
+  }
+}
+async function playable(link, timeoutMs) {
+  const hub = await unwrap(link, timeoutMs);
+  const s = hub && await servers(hub, timeoutMs);
+  if (!s) return void 0;
+  if (s.r2.length) return { url: s.r2[0], headers: {} };
+  for (const w of s.workers) if (await ranged(w, timeoutMs)) return { url: w, headers: { ...BROWSER } };
+  return null;
+}
 async function streams(link) {
   try {
-    const hub = await unwrap(link, PROBE_MS);
-    const gen2 = hub && /var url\s*=\s*'(https?:\/\/[^']+)'/.exec(await get(hub, PROBE_MS))?.[1];
-    if (!gen2) return null;
-    const r = await kino.fetch(gen2, { headers: { ...UA, Referer: hub }, timeoutMs: PROBE_MS });
-    return r && r.ok ? R2.test(String(await r.text())) : null;
+    const p = await playable(link, PROBE_MS);
+    return p === void 0 ? null : !!p;
   } catch {
     return null;
   }
@@ -3631,6 +3647,9 @@ async function resolve4K(ref) {
   try {
     const link = String(ref || "").replace(/^4k:/, "");
     if (!/^https?:\/\//.test(link)) return null;
+    const own = await playable(link, 8e3).catch(() => void 0);
+    if (own) return { url: own.url, mime: "video/mp4", headers: own.headers };
+    if (own === null) return { downloadOnly: true };
     const url = await unwrap(link);
     if (!url) return null;
     const out = await kino.plugins.call("resolver", "resolve", { url, referer: null });

@@ -10,9 +10,9 @@ const HUB = "https://hubcloud.mov/drive/go3110374dzh0ih";
 function install({ routes = {}, call } = {}) {
   const urls = [];
   globalThis.kino = {
-    fetch: async (url) => {
+    fetch: async (url, opts) => {
       urls.push(url);
-      for (const [k, v] of Object.entries(routes)) if (url.includes(k)) return v instanceof Error ? Promise.reject(v) : page(v);
+      for (const [k, v] of Object.entries(routes)) if (url.includes(k)) return v instanceof Error ? Promise.reject(v) : typeof v === "function" ? v(opts) : page(v);
       return { ok: false, status: 404, text: () => "" };
     },
     plugins: { call: call || (async () => ({ streams: [] })) },
@@ -101,12 +101,39 @@ test("resolve4K: el enlace de Google (sin rangos) no va al reproductor: download
   assert.deepEqual(await resolve4K("4k:" + HUB), { downloadOnly: true });
 });
 
-test("resolve4K: hubcloud directo no hace fetch", async () => {
+test("resolve4K: R2 de la página de HubCloud, sin pasar por el resolver", async () => {
   let n = 0;
-  const urls = install({ call: async (p, m, a) => { n++; assert.equal(a.url, HUB); return { streams: [{ url: "u", kind: "hls" }] }; } });
+  install({ routes: { "hubcloud.mov/drive": "var url = 'https://gamerxyt.com/hub?id=1'", "gamerxyt.com": '<a href="https://abc.r2.cloudflarestorage.com/f.mkv?a=1&amp;b=2">FSL Server</a>' }, call: async () => { n++; return { streams: [] }; } });
+  assert.deepEqual(await resolve4K("4k:" + HUB), { url: "https://abc.r2.cloudflarestorage.com/f.mkv?a=1&b=2", mime: "video/mp4", headers: {} });
+  assert.equal(n, 0);
+});
+
+test("resolve4K: sin R2, el proxy de Drive de «Download File» que responde rangos (206), con User-Agent de navegador", async () => {
+  const W = "https://files.x.workers.dev/abc/Peli.mkv";
+  let range;
+  install({ routes: { "hubcloud.mov/drive": "var url = 'https://gamerxyt.com/hub?id=1'",
+    "gamerxyt.com": `<a href="https://gpdl.hubcloud.mov/x">Download [Server : 10Gbps]</a><a href="${W}"><i></i> Download File [9 GB]</a>`,
+    "workers.dev": (o) => { range = o.headers.Range; return { ok: true, status: 206, text: () => "" }; } } });
+  const s = await resolve4K("4k:" + HUB);
+  assert.equal(s.url, W);
+  assert.match(s.headers["User-Agent"], /Chrome/);
+  assert.equal(range, "bytes=0-0");
+});
+
+test("resolve4K: proxy sin cuota (403) y solo Google → downloadOnly, sin pasar por el resolver", async () => {
+  let n = 0;
+  install({ routes: { "hubcloud.mov/drive": "var url = 'https://gamerxyt.com/hub?id=1'",
+    "gamerxyt.com": '<a href="https://gpdl.hubcloud.mov/x">Download [Server : 10Gbps]</a><a href="https://f.workers.dev/a">Download File</a>',
+    "workers.dev": () => ({ ok: false, status: 403, text: () => "quota" }) }, call: async () => { n++; return { streams: [] }; } });
+  assert.deepEqual(await resolve4K("4k:" + HUB), { downloadOnly: true });
+  assert.equal(n, 0);
+});
+
+test("resolve4K: página ilegible → el resolver (que trae Google: downloadOnly)", async () => {
+  let n = 0;
+  install({ call: async (p, m, a) => { n++; assert.equal(a.url, HUB); return { streams: [{ url: "u", kind: "hls" }] }; } });
   assert.equal((await resolve4K("4k:" + HUB)).mime, "application/x-mpegURL");
   assert.equal(n, 1);
-  assert.equal(urls.length, 0);
 });
 
 test("resolve4K: fallos → null", async () => {

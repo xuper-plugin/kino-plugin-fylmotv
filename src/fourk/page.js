@@ -28,11 +28,11 @@ function parts(label) {
     ep: /^T(\d+) E(\d+)/.exec(label) };
 }
 
-// series: by season and episode; movies: the copies that play first (then unknown, then download-only), the best resolution and,
-// within it, the lightest copy (it starts sooner, plays on more devices)
-const playRank = (it) => (it.stream === true ? 0 : it.stream === false ? 2 : 1);
+// series: by season and episode; movies: the copies known to play first (then those not checked), the best resolution and, within
+// it, the lightest copy (it starts sooner, plays on more devices). A download-only copy (only Google's link) is left out.
+const playRank = (it) => (it.stream === true ? 0 : 1);
 function ordered(items, series) {
-  const xs = items.map((it, i) => ({ it, i, p: parts(it.label) }));
+  const xs = items.filter((it) => it.stream !== false).map((it, i) => ({ it, i, p: parts(it.label) }));
   xs.sort(series
     ? (a, b) => (a.p.ep && b.p.ep ? (+a.p.ep[1] - +b.p.ep[1]) || (+a.p.ep[2] - +b.p.ep[2]) : 0) || a.i - b.i
     : (a, b) => (playRank(a.it) - playRank(b.it)) || (b.p.res - a.p.res) || (a.p.bytes - b.p.bytes) || a.i - b.i);
@@ -54,15 +54,11 @@ function detail(d, failed) {
     const [title, ...rest] = series ? String(it.label).split(" · ") : [p.head, p.size];
     const sub = rest.filter(Boolean).join(" · ");
     const res = p.res >= 2160 ? "4K" : p.res ? p.res + "p" : "";
-    // download-only (only Google's link, which a player cannot stream): shown, never played
-    const dl = it.stream === false;
-    const subEs = [sub, dl ? "Solo descarga" : ""].filter(Boolean).join(" · "), subEn = [sub, dl ? "Download only" : ""].filter(Boolean).join(" · ");
-    return { type: "ListTile", key: "fourkPlay-" + i, ...twin(title, title, "title"), ...(subEs ? { subtitle: subEs, subtitleEn: subEn } : {}),
-      leading: { type: "Icon", key: "fourkPlayI-" + i, name: dl ? "download" : "play", color: dl ? "muted" : "primary" },
+    return { type: "ListTile", key: "fourkPlay-" + i, ...twin(title, title, "title"), ...(sub ? twin(sub, sub, "subtitle") : {}),
+      leading: { type: "Icon", key: "fourkPlayI-" + i, name: "play", color: "primary" },
       ...(res ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin(res, res) } } : {}),
-      ...(dl ? {} : { onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug(it.ref), title: d.title + " · " + it.label } } } }) };
+      onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug(it.ref), title: d.title + " · " + it.label } } } };
   });
-  const someDl = rows.some(({ it }) => it.stream === false);
   return [
     { type: "Row", key: "fourkHead", gap: 16, crossAxisAlignment: "start", children: [
       { type: "Image", key: "fourkDetailImg", url: d.poster || undefined, w: 120, aspect: "2:3", fit: "cover", radius: "medium", alt: d.title, altEn: d.title,
@@ -73,12 +69,12 @@ function detail(d, failed) {
         ...(badges.length ? [{ type: "Row", key: "fourkBadges", gap: 8, wrap: true, children: badges }] : []),
       ] },
     ] },
-    { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
-    ...(someDl ? [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
-      ...twin("Las copias marcadas «Solo descarga» no se pueden ver en línea: elige una con ▶.", "Copies marked “Download only” cannot be streamed: pick one with ▶.") }]
-      : series ? [] : [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
+    ...(tiles.length ? [
+      { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
+      ...(series ? [] : [{ type: "Text", key: "fourkPickHint", style: "caption", color: "muted",
         ...twin("Las copias más livianas cargan antes y funcionan en más equipos.", "Lighter copies start sooner and play on more devices.") }]),
-    { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles },
+      { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles },
+    ] : [msg("fourkNoPlay", "Este título no tiene copias para ver en línea ahora.", "This title has no copies to stream right now.")]),
   ];
 }
 

@@ -95,19 +95,48 @@ export async function fourkDetail(url) {
 
 const PROBE_MAX = 12;
 const PROBE_MS = 3000;
-const R2 = /r2\.cloudflarestorage\.com/;
+const R2 = /https:\/\/[a-z0-9]+\.r2\.cloudflarestorage\.com\/[^"'\s<>]+/g;
+const WORKER_FILE = /<a[^>]+href="(https:\/\/[^"]+\.workers\.dev\/[^"]+)"[^>]*>(?:(?!<\/a>)[\s\S])*?Download File/gi;
+// The Drive proxy behind "Download File" answers a player's own User-Agent with 403: the stream carries a browser's
+const BROWSER = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36" };
 // Google's "10Gbps" link serves no byte ranges and soon answers 429: a player waits on it forever, so a copy with only that link is
-// download-only. A Cloudflare R2 file (HubCloud's "FSL Server") serves ranges and plays.
+// download-only. What plays: a Cloudflare R2 file (HubCloud's "FSL Server") and, while Drive's daily quota of the file lasts, the
+// Drive proxy of "Download File"; both serve ranges.
 const DOWNLOAD_ONLY = /^https?:\/\/video-downloads\.googleusercontent\.com\//;
 
-/** Whether the copy at [link] plays (its HubCloud page links an R2 file); null when the page could not be read. */
+/** The copy's HubCloud page: its R2 files and its "Download File" Drive proxies; null when the page could not be read. */
+async function servers(hub, timeoutMs) {
+  const gen = /var url\s*=\s*'(https?:\/\/[^']+)'/.exec(await get(hub, timeoutMs))?.[1];
+  if (!gen) return null;
+  const r = await kino.fetch(gen, { headers: { ...UA, Referer: hub }, timeoutMs });
+  if (!r || !r.ok) return null;
+  const html = String(await r.text());
+  return { r2: [...new Set((html.match(R2) || []).map(decode))], workers: [...html.matchAll(WORKER_FILE)].map((m) => decode(m[1])) };
+}
+
+/** Whether [url] answers a byte range (206): a Drive proxy over its quota, or of a deleted file, does not. */
+async function ranged(url, timeoutMs) {
+  try {
+    const r = await kino.fetch(url, { headers: { ...BROWSER, Range: "bytes=0-0" }, timeoutMs, maxBytes: 1 });
+    return !!r && r.status === 206;
+  } catch { return false; }
+}
+
+/** The copy at [link] as a playable stream ({url, headers}), or null: an R2 file first, then a Drive proxy that answers ranges. */
+async function playable(link, timeoutMs) {
+  const hub = await unwrap(link, timeoutMs);
+  const s = hub && (await servers(hub, timeoutMs));
+  if (!s) return undefined;
+  if (s.r2.length) return { url: s.r2[0], headers: {} };
+  for (const w of s.workers) if (await ranged(w, timeoutMs)) return { url: w, headers: { ...BROWSER } };
+  return null;
+}
+
+/** Whether the copy at [link] plays; null when its page could not be read. */
 async function streams(link) {
   try {
-    const hub = await unwrap(link, PROBE_MS);
-    const gen = hub && /var url\s*=\s*'(https?:\/\/[^']+)'/.exec(await get(hub, PROBE_MS))?.[1];
-    if (!gen) return null;
-    const r = await kino.fetch(gen, { headers: { ...UA, Referer: hub }, timeoutMs: PROBE_MS });
-    return r && r.ok ? R2.test(String(await r.text())) : null;
+    const p = await playable(link, PROBE_MS);
+    return p === undefined ? null : !!p;
   } catch { return null; }
 }
 
@@ -129,8 +158,12 @@ export async function resolve4K(ref) {
   try {
     const link = String(ref || "").replace(/^4k:/, "");
     if (!/^https?:\/\//.test(link)) return null;
+    const own = await playable(link, 8000).catch(() => undefined);
+    if (own) return { url: own.url, mime: "video/mp4", headers: own.headers };
+    if (own === null) return { downloadOnly: true }; // the page was read: only Google's link (or proxies over their quota)
     const url = await unwrap(link);
     if (!url) return null;
+    // the page could not be read here: kino-resolver's own reading of it (Google's link still comes back as download-only)
     const out = await kino.plugins.call("resolver", "resolve", { url, referer: null });
     const s = (out && Array.isArray(out.streams) ? out.streams : []).find((x) => x && x.url && x.kind !== "bytes");
     if (!s) return null;

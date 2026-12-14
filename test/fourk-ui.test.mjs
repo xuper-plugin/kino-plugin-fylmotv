@@ -45,14 +45,13 @@ test("4k: detail has one go.play row per copy (best resolution, then lightest), 
   assert.equal(t.onBack, "fourkBack");
 });
 
-test("4k: copies that play go first; a download-only copy is marked and does not play", () => {
+test("4k: copies known to play go first; a download-only copy is left out; none left says so", () => {
   const d = { title: "Peli", kind: "m", poster: "p", items: [{ ref: "4k:g", label: "2160p · 70 GB", stream: false }, { ref: "4k:r", label: "1080p · 9 GB", stream: true }, { ref: "4k:u", label: "2160p · 20 GB", stream: null }] };
-  const t = view({ fourkDetail: d });
-  const rows = find(t, (n) => n.type === "ListTile");
-  assert.deepEqual(rows.map((n) => n.key && n.subtitle), ["9 GB", "20 GB", "70 GB · Solo descarga"]);
-  assert.deepEqual(rows.map((n) => !!n.onTap), [true, true, false]);
-  assert.equal(rows[2].leading.name, "download");
-  assert.ok(texts(t).some((x) => /Solo descarga/.test(x)));
+  const rows = find(view({ fourkDetail: d }), (n) => n.type === "ListTile");
+  assert.deepEqual(rows.map((n) => n.onTap.go.play.ref), ["4k:r", "4k:u"]);
+  const none = view({ fourkDetail: { ...d, items: [d.items[0]] } });
+  assert.equal(find(none, (n) => n.type === "ListTile").length, 0);
+  assert.ok(texts(none).includes("Este título no tiene copias para ver en línea ahora."));
 });
 
 test("4k: a series lists its episodes in order, \"T1 E2\" over the copy", () => {
