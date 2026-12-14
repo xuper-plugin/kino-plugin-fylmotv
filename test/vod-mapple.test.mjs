@@ -89,3 +89,15 @@ test("mapple: PoW nativo (sha256-ctr) da un nonce que cumple SHA-256(challenge+n
     assert.ok(h[0] === 0 && h[1] < 16, `nonce ${JSON.stringify(nonce)} no cumple`);
   } finally { globalThis.kino = prev; }
 });
+
+test("mapple: no espera a los sub-servidores lentos tras el primero (gracia)", async () => {
+  install({ okSources: ["mapple", "s25"] });
+  const f = globalThis.kino.fetch;
+  globalThis.kino.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // every sub-server but "mapple" answers after 3 s
+  globalThis.kino.fetch = async (url, o) => (/s=(?!mapple)/.test(url) ? new Promise((r) => setTimeout(() => r(f(url, o)), 3000)) : f(url, o));
+  const t = Date.now();
+  const r = await resolve({ kind: "movie", id: 680 });
+  assert.ok(Date.now() - t < 2500, `tardó ${Date.now() - t} ms`);
+  assert.equal(r.url, "https://cdn.x/mapple/master.m3u8");
+});

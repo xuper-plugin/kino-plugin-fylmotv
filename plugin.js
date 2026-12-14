@@ -1452,6 +1452,26 @@ async function stream(src, mediaId, mediaType, tvSlug, referer, sess, headers) {
     return null;
   }
 }
+function firstPlus(promises, graceMs) {
+  return new Promise((done) => {
+    const got = [];
+    let left = promises.length, fin = false;
+    const finish = () => {
+      if (!fin) {
+        fin = true;
+        done(got);
+      }
+    };
+    if (!left) return finish();
+    for (const p of promises) p.then((u) => {
+      if (u) {
+        got.push(u);
+        if (got.length === 1 && typeof kino.sleep === "function") kino.sleep(graceMs).then(finish, finish);
+      }
+      if (--left === 0) finish();
+    });
+  });
+}
 async function resolve9(p) {
   try {
     if (!p || !kinds9.includes(p.kind)) return null;
@@ -1463,7 +1483,7 @@ async function resolve9(p) {
     const sess = await session(mediaId, mediaType, tvSlug, referer);
     if (!sess) return null;
     const headers = { Referer: SITE8 + "/", Origin: SITE8, "User-Agent": UA7 };
-    const urls = await Promise.all(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)));
+    const urls = await firstPlus(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)), 2e3);
     const uniq = [...new Set(urls.filter(Boolean))];
     if (!uniq.length) return null;
     const item3 = (url) => ({ url, label: name9, headers, .../m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {} });
@@ -1913,7 +1933,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.4",
+  version: "0.2.5",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2015,7 +2035,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "a7ac90dea692f69e11acdb9189abdc7e0181cbe7464e7b7c08c4da72cae59626d36dbdc4887f57ca89add43410460fa5e9307dfbbb48372fea7c7bd0af00860d"
+    value: "5561dd494d1d113f591176c5834fe9455a52d9e903d78f8423e1c179860f403737672e5c0c4cee3f22b9ba94b7e7bb22d9a1c2f494709b8e7b5a72db8666f103"
   }
 };
 
@@ -3468,12 +3488,15 @@ async function playable3(s) {
   }
 }
 async function run3(src, parsed) {
+  const t = Date.now();
+  let s = null;
   try {
-    const s = await src.resolve(parsed);
-    return s && s.url ? s : null;
+    s = await src.resolve(parsed);
   } catch {
-    return null;
   }
+  const ok = !!(s && s.url);
+  if (typeof kino !== "undefined") kino.log?.(`vod ${src.id || "?"} ${ok ? "ok" : "-"} ${Date.now() - t} ms`);
+  return ok ? s : null;
 }
 function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop, graceMs }) {
   return new Promise((done) => {

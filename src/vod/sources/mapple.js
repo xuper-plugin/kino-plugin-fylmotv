@@ -156,6 +156,21 @@ async function stream(src, mediaId, mediaType, tvSlug, referer, sess, headers) {
   } catch { return null; }
 }
 
+// Each sub-server answers in ~5-10 s: keep what arrives up to graceMs after the first hit instead of waiting for all.
+// Without kino.sleep (tests) it waits for all. `promises` never reject.
+function firstPlus(promises, graceMs) {
+  return new Promise((done) => {
+    const got = [];
+    let left = promises.length, fin = false;
+    const finish = () => { if (!fin) { fin = true; done(got); } };
+    if (!left) return finish();
+    for (const p of promises) p.then((u) => {
+      if (u) { got.push(u); if (got.length === 1 && typeof kino.sleep === "function") kino.sleep(graceMs).then(finish, finish); }
+      if (--left === 0) finish();
+    });
+  });
+}
+
 export async function resolve(p) {
   try {
     if (!p || !kinds.includes(p.kind)) return null;
@@ -167,7 +182,7 @@ export async function resolve(p) {
     const sess = await session(mediaId, mediaType, tvSlug, referer);
     if (!sess) return null;
     const headers = { Referer: SITE + "/", Origin: SITE, "User-Agent": UA };
-    const urls = await Promise.all(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)));
+    const urls = await firstPlus(SOURCES.map((s) => stream(s, mediaId, mediaType, tvSlug, referer, sess, headers)), 2000);
     const uniq = [...new Set(urls.filter(Boolean))];
     if (!uniq.length) return null;
     const item = (url) => ({ url, label: name, headers, ...(/m3u8|master/i.test(url) ? { mime: "application/x-mpegURL" } : {}) });

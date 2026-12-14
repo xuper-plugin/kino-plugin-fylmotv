@@ -37,10 +37,12 @@ async function playable(s) {
 }
 
 async function run(src, parsed) {
-  try {
-    const s = await src.resolve(parsed);
-    return s && s.url ? s : null;
-  } catch { return null; }
+  const t = Date.now();
+  let s = null;
+  try { s = await src.resolve(parsed); } catch { /* a failing source is just a miss */ }
+  const ok = !!(s && s.url);
+  if (typeof kino !== "undefined") kino.log?.(`vod ${src.id || "?"} ${ok ? "ok" : "-"} ${Date.now() - t} ms`);
+  return ok ? s : null;
 }
 
 // Fast sources in parallel (pool of `concurrency`), stops at `earlyStop` streams, all done, or deadline.
