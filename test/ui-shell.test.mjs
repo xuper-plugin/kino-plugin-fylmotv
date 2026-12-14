@@ -260,8 +260,9 @@ test("the section screens carry no std tab bar of their own", async () => {
 
 test("the brand: only the MEGAVIDEO wordmark (32 dp as the header logo, 32 in the bar and the TV nav), no logo icon; the pill stays in the top band", () => {
   const pill = nodes(shell(phoneCtx(true), { section: "home", body: BODY })).find((n) => n.key === "headerLogo");
-  assert.equal(pill.url, wordmark());
-  assert.equal(pill.h, 32);
+  const logoImg = nodes(pill).find((n) => n.type === "Image");
+  assert.equal(logoImg.url, wordmark());
+  assert.equal(logoImg.h, 40);
   const holder = nodes(shell(phoneCtx(true), { section: "home", body: BODY })).find((n) => n.key === "searchHolder");
   assert.equal(pos(holder).top, pos(pill).top, "Search on the pill's line");
   const bar = nodes(shell(phoneCtx(false), { section: "home", body: BODY }).appBar.title);

@@ -54,7 +54,7 @@ const iconButton = (key, icon, es, en, onPressed) => ({ type: "IconButton", key,
 
 /** The phone's header logo: a bigger wordmark on a rounded surface badge (no menu), top-left over the hero. */
 const logoBadge = (top, left) => ({ type: "Row", key: "headerLogo", crossAxisAlignment: "center", radius: "large", background: "surface",
-  padding: { top: 4, bottom: 4, start: 10, end: 10 }, h: PILL_H, positioned: { top, left }, children: [mark(40)] });
+  padding: { top: 4, bottom: 4, start: 12, end: 12 }, h: PILL_H, positioned: { top, left }, children: [mark(40)] });
 
 /** The phone's category chips: a horizontal row, one per section, the current one in the primary color. */
 export function navChips(section) {

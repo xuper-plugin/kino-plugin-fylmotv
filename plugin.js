@@ -1313,7 +1313,7 @@ var logoBadge = (top, left) => ({
   crossAxisAlignment: "center",
   radius: "large",
   background: "surface",
-  padding: { top: 4, bottom: 4, start: 10, end: 10 },
+  padding: { top: 4, bottom: 4, start: 12, end: 12 },
   h: PILL_H,
   positioned: { top, left },
   children: [mark(40)]
