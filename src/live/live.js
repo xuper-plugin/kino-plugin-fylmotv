@@ -1,0 +1,33 @@
+// The live lists (TV and Radio): one gzip JSON per kind in the "live" release, kept in memory (not in kino.catalog: the VOD catalog
+// sync owns that). Shape: { v:1, kind, categories:[{id:"tv-deportes",title}], channels:[{ref,name,logo,cat,country}] }.
+const URL = (kind) => `https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/live/live-${kind}.json.gz`;
+const mem = {};
+
+const safeId = (ref) => String(ref).replace(/[^A-Za-z0-9._~-]/g, "_");
+/** Lowercase, no accents: the form names are compared in. */
+export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/** The list of [kind] ("tv" | "radio"): downloaded once and kept; null when it never came in. Never throws. */
+export async function ensureLive(kind) {
+  if (mem[kind]) return mem[kind];
+  try {
+    const r = await kino.fetch(URL(kind), { timeoutMs: 8000 });
+    if (!r || !r.ok) return mem[kind] || null;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.channels)) mem[kind] = { categories: Array.isArray(d.categories) ? d.categories : [], channels: d.channels };
+  } catch { /* offline: the caller shows its message */ }
+  return mem[kind] || null;
+}
+/** What is kept, no network (for the pure view). */
+export const readLive = (kind) => mem[kind] || null;
+export const liveCats = (kind) => (mem[kind] ? mem[kind].categories : []);
+/** Channels of [kind] narrowed by `cat` (full id, "tv-deportes") and/or `query` (name substring), as grid cards. */
+export function liveList(kind, { cat, query } = {}) {
+  const d = mem[kind];
+  if (!d) return [];
+  const q = norm(query);
+  return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat))
+    .map((c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo }));
+}
+/** Forgets the kept lists (tests). */
+export const clearLive = () => { for (const k of Object.keys(mem)) delete mem[k]; };

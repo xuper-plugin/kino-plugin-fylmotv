@@ -1287,9 +1287,11 @@ var SECTIONS = [
   { id: "kind.s", label: "Series", labelEn: "Series" },
   ...[1, 2, 3, 4, 5].map((c) => ({ id: "cat." + c, label: nameOf(c, true), labelEn: nameOf(c, false) })),
   { id: "explore", label: "Explorar", labelEn: "Explore" },
-  { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" }
+  { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
+  { id: "tv", label: "TV", labelEn: "TV" },
+  { id: "radio", label: "Radio", labelEn: "Radio" }
 ];
-var NAV_RE = /^nav\.(home|explore|menu|seen|cat\.[1-5]|kind\.[ms])$/;
+var NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|cat\.[1-5]|kind\.[ms])$/;
 var navSection = (name) => {
   const m = typeof name === "string" ? NAV_RE.exec(name) : null;
   return m ? m[1] : null;
@@ -3183,6 +3185,193 @@ function sectionTree(ctx, data, section2) {
   return tree;
 }
 
+// src/live/live.js
+var URL = (kind) => `https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/live/live-${kind}.json.gz`;
+var mem = {};
+var safeId = (ref) => String(ref).replace(/[^A-Za-z0-9._~-]/g, "_");
+var norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+async function ensureLive(kind) {
+  if (mem[kind]) return mem[kind];
+  try {
+    const r = await kino.fetch(URL(kind), { timeoutMs: 8e3 });
+    if (!r || !r.ok) return mem[kind] || null;
+    const d = JSON.parse(kino.crypto.gunzip(r.base64()));
+    if (d && Array.isArray(d.channels)) mem[kind] = { categories: Array.isArray(d.categories) ? d.categories : [], channels: d.channels };
+  } catch {
+  }
+  return mem[kind] || null;
+}
+var readLive = (kind) => mem[kind] || null;
+var liveCats = (kind) => mem[kind] ? mem[kind].categories : [];
+function liveList(kind, { cat, query } = {}) {
+  const d = mem[kind];
+  if (!d) return [];
+  const q = norm(query);
+  return d.channels.filter((c) => (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat)).map((c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo }));
+}
+
+// src/live/livepage.js
+var LIVE_TICK = "liveTick";
+var twin6 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+function liveView(ctx, section2) {
+  const state = ctx && ctx.state || {};
+  const kind = section2 === "radio" ? "radio" : "tv";
+  const tv = ctx && ctx.device === "tv";
+  const c = caps(ctx);
+  const q = state.liveQuery || "", cur = state.liveCat || "";
+  const loaded = !!readLive(kind);
+  const chip = (id, es, en) => ({
+    type: "Row",
+    key: "liveChip-" + (id || "all"),
+    radius: "full",
+    padding: { top: 8, bottom: 8, start: 16, end: 16 },
+    background: (id ? id === cur && !q : !cur && !q) ? "primary" : "surface",
+    onTap: id ? "liveCat." + id : "liveClear",
+    children: [{ type: "Text", key: "liveChipT-" + (id || "all"), style: "caption", ...twin6(es, en) }]
+  });
+  const short = (t2) => String(t2).replace(/^(TV|Radio) · /, "");
+  const cats = liveCats(kind).map((k) => chip(k.id, short(k.title), short(k.title)));
+  const items = liveList(kind, { cat: cur, query: q });
+  const msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin6(es, en) }];
+  const content = !loaded ? state.liveFailed ? msg("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : [{ type: "titleGrid", key: "liveGrid", items, columns: tv ? 6 : 3, flex: 1, done: true }];
+  const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
+    ...tv ? [] : [navChips(section2)],
+    {
+      type: "TextField",
+      key: "liveSearch",
+      kind: "search",
+      maxLines: 1,
+      value: q,
+      ...twin6("Buscar canales", "Search channels", "hintText"),
+      onSubmitted: "liveSearch",
+      trailingIcon: "close",
+      ...twin6("Limpiar", "Clear", "trailingLabel"),
+      onTrailingTap: "liveClear"
+    },
+    { type: "SingleChildScrollView", key: "liveChips", direction: "horizontal", children: [
+      { type: "Row", key: "liveChipsRow", gap: 8, children: [chip("", "Todas", "All"), ...cats] }
+    ] },
+    ...content
+  ] };
+  return shell(ctx, { section: section2, body, root: loaded || state.liveFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: LIVE_TICK } } });
+}
+
+// src/live/pluto.js
+var BOOT = "https://boot.pluto.tv/v4/start?appName=web&appVersion=9.1.0&deviceVersion=122.0.0&deviceModel=web&deviceMake=chrome&deviceType=web&clientModelNumber=1.0.0";
+var STITCHER = "https://cfd-v4-service-channel-stitcher-use1-1.prd.pluto.tv";
+var uuid4 = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+  const r = Math.random() * 16 | 0;
+  return (c === "x" ? r : r & 3 | 8).toString(16);
+});
+async function resolvePluto(mediaId, raw) {
+  try {
+    const id = String(raw?.pluto_id || raw?.id || String(mediaId || "").replace(/^pluto:/, "")).replace(/^pluto:/, "");
+    if (!id) return null;
+    const r = await kino.fetch(`${BOOT}&clientID=${uuid4()}`, { timeoutMs: 8e3 });
+    if (!r.ok) return null;
+    const j = r.json();
+    if (!j?.sessionToken) return null;
+    const base = j.servers?.stitcher || STITCHER;
+    const params = j.stitcherParams || "";
+    const url = `${base}/v2/stitch/hls/channel/${encodeURIComponent(id)}/master.m3u8?${params}${params ? "&" : ""}jwt=${encodeURIComponent(j.sessionToken)}`;
+    return { url, mime: "application/x-mpegURL", label: raw?.name };
+  } catch {
+    return null;
+  }
+}
+
+// src/live/stremio.js
+var httpOk = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
+function mimeFor(url) {
+  const u = String(url || "");
+  if (/\.mpd(\?|$)/i.test(u)) return "application/dash+xml";
+  if (/\.ts(\?|$)/i.test(u)) return "video/mp2t";
+  return "application/x-mpegURL";
+}
+async function getJson(url, timeoutMs) {
+  const res = await kino.fetch(url, { method: "GET", headers: { Accept: "application/json" }, timeoutMs: timeoutMs || 15e3 });
+  if (!res || !res.ok) {
+    const e = new Error("stremio " + (res && res.status) + " " + url);
+    e.status = res && res.status;
+    throw e;
+  }
+  return res.json();
+}
+function makeStremio(cfg2) {
+  const hosts = (cfg2.hosts || []).map((h) => String(typeof h === "string" ? h : h.base).replace(/\/+$/, ""));
+  return {
+    id: cfg2.id,
+    /** All http streams of /stream/<path>.json across hosts (path e.g. "movie/tt1"); a failing host is skipped. */
+    async streams(path) {
+      const out = [];
+      for (const base of hosts) {
+        try {
+          const body = await getJson(base + "/stream/" + path + ".json", cfg2.streamTimeoutMs);
+          for (const x of Array.isArray(body && body.streams) ? body.streams : []) if (x && httpOk(x.url)) out.push(x);
+        } catch (e) {
+        }
+      }
+      return out;
+    },
+    async resolve(rawId) {
+      const id = encodeURIComponent(String(rawId == null ? "" : rawId));
+      for (const base of hosts) {
+        try {
+          const body = await getJson(base + "/stream/tv/" + id + ".json", cfg2.streamTimeoutMs);
+          const s = (Array.isArray(body && body.streams) ? body.streams : []).find((x) => x && httpOk(x.url));
+          if (!s) continue;
+          const out = { url: s.url, mime: mimeFor(s.url) };
+          const req = s.behaviorHints && s.behaviorHints.proxyHeaders && s.behaviorHints.proxyHeaders.request;
+          const headers = {};
+          if (req && typeof req === "object") {
+            for (const k of ["Referer", "Origin", "User-Agent"]) if (typeof req[k] === "string" && req[k]) headers[k] = req[k];
+          }
+          if (Object.keys(headers).length) out.headers = headers;
+          if (s.name) out.label = String(s.name).slice(0, 120);
+          return out;
+        } catch (e) {
+        }
+      }
+      return null;
+    }
+  };
+}
+
+// src/live/publicIptv.js
+var addons = makeStremio({ id: "public8934", hosts: ["https://ip-tv.hatip.dev"] });
+async function resolvePublicIptv(mediaId) {
+  const id = String(mediaId || "").replace(/^(?:tv:)?public8934[:/]/, "").replace(/^public-/, "");
+  return id ? addons.resolve(id) : null;
+}
+
+// src/live/tunein.js
+var bad = (u) => !/^https?:\/\//i.test(u) || /cdn-cms\.tunein\.com/i.test(u);
+function firstUrl(text) {
+  const t2 = String(text || "").trim();
+  if (t2.startsWith("{")) {
+    const body = JSON.parse(t2).body;
+    return (Array.isArray(body) ? body : []).map((b) => b && b.url).find((u) => typeof u === "string" && u);
+  }
+  const pls = /^\s*File1\s*=\s*(\S+)/im.exec(t2);
+  if (pls) return pls[1];
+  return t2.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#") && !l.startsWith("["));
+}
+async function resolveRadio(id) {
+  try {
+    const r = await kino.fetch(`https://opml.radiotime.com/Tune.ashx?id=${encodeURIComponent(id)}&formats=mp3,aac&render=json`, { timeoutMs: 8e3 });
+    if (!r || !r.ok) return null;
+    let url = firstUrl(await r.text());
+    if (url && /\.(pls|m3u)(\?|$)/i.test(url) && !bad(url)) {
+      const p = await kino.fetch(url, { timeoutMs: 8e3 });
+      url = p && p.ok ? firstUrl(await p.text()) : null;
+    }
+    if (!url || bad(url)) return null;
+    return { url, mime: /\.m3u8(\?|$)/i.test(url) ? "application/x-mpegURL" : "audio/mpeg", label: id, expiresInSeconds: 3600 };
+  } catch {
+    return null;
+  }
+}
+
 // src/ui/menu.js
 var ICONS = {
   home: "home",
@@ -3196,7 +3385,7 @@ var ICONS = {
   explore: "filter_list",
   seen: "bookmark"
 };
-var twin6 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin7 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var fromOf = (state) => state && typeof state.from === "string" && SECTIONS.some((s) => s.id === state.from && s.id !== "menu") ? state.from : "home";
 function menuView(ctx) {
   const c = caps(ctx);
@@ -3205,12 +3394,12 @@ function menuView(ctx) {
     type: "ListTile",
     key,
     leading: { type: "Icon", key: key + "-icon", name: icon },
-    ...twin6(es, en, "title"),
+    ...twin7(es, en, "title"),
     onTap,
     ...here ? { trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}
   });
   const body = { type: "SingleChildScrollView", key: "menu", flex: 1, padding: { top: 0, bottom: 0, start: sp(8 + c.insets.left), end: sp(8 + c.insets.right) }, children: [
-    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin6("Men\xFA", "Menu") },
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin7("Men\xFA", "Menu") },
     ...SECTIONS.map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
     tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
   ] };
@@ -3788,10 +3977,35 @@ async function noCopy(s, t0, tried, online) {
   }
   return kino.error("not_found", "no copy loaded for " + s, { userMessage: t("noStreams"), ...tried && tried.length ? { tried } : {} });
 }
+var TWINS_MAX = 3;
+async function liveStream(ref) {
+  try {
+    if (ref.startsWith("radio:")) return await resolveRadio(ref.slice(6));
+    if (ref.startsWith("tv:pluto:")) return await resolvePluto(ref.slice(3), null);
+    if (ref.startsWith("tv:public8934:")) return await resolvePublicIptv(ref);
+  } catch {
+  }
+  return null;
+}
+async function resolveLive(ref) {
+  let r = await liveStream(ref);
+  if (!r && ref.startsWith("tv:")) {
+    const d = await ensureLive("tv");
+    const me = d && d.channels.find((c) => c.ref === ref);
+    const twins = me ? d.channels.filter((c) => c.ref !== ref && norm(c.name) === norm(me.name)).slice(0, TWINS_MAX) : [];
+    for (const c of twins) {
+      r = await liveStream(c.ref);
+      if (r) break;
+    }
+  }
+  if (!r) throw kino.error("unavailable", "no live stream for " + ref, { userMessage: isEs() ? "Este canal no est\xE1 disponible ahora." : "This channel is not available right now." });
+  return r;
+}
 async function resolve(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "FYLMOTV opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const t0 = Date.now();
   const s = String(ref || "");
+  if (/^(tv|radio):/.test(s)) return resolveLive(s);
   const p = parsePlay(s);
   if (!p) throw kino.error("not_found", "bad ref: " + s, { userMessage: t("notFound") });
   const all0 = await serversOf(p.id, p.kind, p.key);
@@ -3886,6 +4100,7 @@ async function catalogView(c, settings) {
   if (settings || !(c.installed && c.installed[RESOLVER_REPO])) return standard().screen(c);
   const section2 = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section2 === "menu") return menuView(c);
+  if (section2 === "tv" || section2 === "radio") return liveView(c, section2);
   const data = readHome2();
   const st = c.state || {};
   const stale = data && !st.homeLoad && !st.homeFailed && !st.importing && homeStale();
@@ -4145,8 +4360,22 @@ async function screenEvent(ev) {
         }
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
+      case "liveTick": {
+        const kind = ev && ev.state && ev.state.section === "radio" ? "radio" : "tv";
+        return { state: { liveFailed: !await ensureLive(kind), liveAt: Date.now() } };
+      }
+      case "liveSearch":
+        return { state: { liveQuery: String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
+      case "liveClear":
+        return { state: { liveQuery: "", liveCat: "" } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
+        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (navSection(name) === "tv" || navSection(name) === "radio") {
+          const sec = navSection(name);
+          const out = await navigate(ev, sec);
+          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", liveFailed: !await ensureLive(sec) } };
+        }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {
           const v = ev && ev.value !== void 0 ? ev.value : ev && ev.arg;

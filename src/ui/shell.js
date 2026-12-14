@@ -30,8 +30,10 @@ export const SECTIONS = [
   ...[1, 2, 3, 4, 5].map((c) => ({ id: "cat." + c, label: nameOf(c, true), labelEn: nameOf(c, false) })),
   { id: "explore", label: "Explorar", labelEn: "Explore" },
   { id: "seen", label: "Seguir viendo", labelEn: "Continue watching" },
+  { id: "tv", label: "TV", labelEn: "TV" },
+  { id: "radio", label: "Radio", labelEn: "Radio" },
 ];
-const NAV_RE = /^nav\.(home|explore|menu|seen|cat\.[1-5]|kind\.[ms])$/;
+const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|cat\.[1-5]|kind\.[ms])$/;
 /** The section a "nav.<section>" event names, or null for any other event. */
 export const navSection = (name) => { const m = typeof name === "string" ? NAV_RE.exec(name) : null; return m ? m[1] : null; };
 

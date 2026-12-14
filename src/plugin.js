@@ -25,6 +25,11 @@ import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
 import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
 import { sectionTree } from "./ui/section.js";
+import { ensureLive, norm as normLive } from "./live/live.js";
+import { liveView } from "./live/livepage.js";
+import { resolvePluto } from "./live/pluto.js";
+import { resolvePublicIptv } from "./live/publicIptv.js";
+import { resolveRadio } from "./live/tunein.js";
 import { menuView, fromOf } from "./ui/menu.js";
 import { readHome, loadHome, homeStale, fetchPreHome } from "./data/home.js";
 import { isEs, MIN_GENRE, stored, hiddenSet, noteFailed, forgetFailed, bucketOf, recentBucket, unique, getAll, titles, yearOf, idsOf, genresOf, card, cards, HOME_ROW_NAMES, curatedRows, curatedSpecs, noteSeen, seenSpec, rowIds, genreNames, genreSpec, dress } from "./data/rows.js";
@@ -474,10 +479,34 @@ async function noCopy(s, t0, tried, online) {
   return kino.error("not_found", "no copy loaded for " + s, { userMessage: t("noStreams"), ...(tried && tried.length ? { tried } : {}) });
 }
 
+const TWINS_MAX = 3;
+/** One live ref's stream ({url,mime,...}) or null: tv:pluto:<id>, tv:public8934:<id>, radio:<id>. Never throws. */
+async function liveStream(ref) {
+  try {
+    if (ref.startsWith("radio:")) return await resolveRadio(ref.slice(6));
+    if (ref.startsWith("tv:pluto:")) return await resolvePluto(ref.slice(3), null);
+    if (ref.startsWith("tv:public8934:")) return await resolvePublicIptv(ref);
+  } catch { /* no stream */ }
+  return null;
+}
+/** A live channel: its own ref, then up to 3 other channels of the same name (a dead channel often has twins). */
+async function resolveLive(ref) {
+  let r = await liveStream(ref);
+  if (!r && ref.startsWith("tv:")) {
+    const d = await ensureLive("tv");
+    const me = d && d.channels.find((c) => c.ref === ref);
+    const twins = me ? d.channels.filter((c) => c.ref !== ref && normLive(c.name) === normLive(me.name)).slice(0, TWINS_MAX) : [];
+    for (const c of twins) { r = await liveStream(c.ref); if (r) break; }
+  }
+  if (!r) throw kino.error("unavailable", "no live stream for " + ref, { userMessage: isEs() ? "Este canal no está disponible ahora." : "This channel is not available right now." });
+  return r;
+}
+
 export async function resolve(ref) {
   if (!isSupporter()) throw kino.error("permission_denied", "FYLMOTV opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const t0 = Date.now();
   const s = String(ref || "");
+  if (/^(tv|radio):/.test(s)) return resolveLive(s);
   const p = parsePlay(s);
   if (!p) throw kino.error("not_found", "bad ref: " + s, { userMessage: t("notFound") });
   const all0 = await serversOf(p.id, p.kind, p.key);
@@ -589,6 +618,7 @@ async function catalogView(c, settings) {
   // a section name that is none (a stale state) is the first section, never a loading screen with no end
   const section = isSection((c.state || {}).section) ? c.state.section : "home";
   if (section === "menu") return menuView(c);
+  if (section === "tv" || section === "radio") return liveView(c, section);
   const data = readHome();
   // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
   // (not after a failed read: its Retry banner is there)
@@ -831,8 +861,20 @@ export async function screenEvent(ev) {
         }
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
+      case "liveTick": { // the timer of a live page with no list yet: loads it
+        const kind = ev && ev.state && ev.state.section === "radio" ? "radio" : "tv";
+        return { state: { liveFailed: !(await ensureLive(kind)), liveAt: Date.now() } };
+      }
+      case "liveSearch": return { state: { liveQuery: String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
+      case "liveClear": return { state: { liveQuery: "", liveCat: "" } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
+        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (navSection(name) === "tv" || navSection(name) === "radio") {
+          const sec = navSection(name);
+          const out = await navigate(ev, sec);
+          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", liveFailed: !(await ensureLive(sec)) } };
+        }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {
           const v = ev && ev.value !== undefined ? ev.value : ev && ev.arg;
