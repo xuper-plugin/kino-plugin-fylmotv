@@ -5,10 +5,9 @@ import { resolveVod } from "../src/vod/resolve.js";
 function install({ addon, resolver }) {
   globalThis.kino = {
     storage: { get: () => undefined },
-    secret: () => "K",
+    tmdb: async () => ({ id: 5, title: "P", external_ids: { imdb_id: "tt9" } }),
     fetch: async (url) => {
       const u = new URL(url);
-      if (u.hostname === "api.themoviedb.org") return { ok: true, status: 200, json: () => ({ id: 5, title: "P", external_ids: { imdb_id: "tt9" } }) };
       assert.equal(u.pathname, "/stream/movie/tt9.json");
       return addon ? { ok: true, status: 200, json: () => ({ streams: addon }) } : { ok: false, status: 404, json: () => null };
     },
@@ -47,4 +46,12 @@ test("provider_missing does not throw", async () => {
 test("addon 404 / sin streams -> null", async () => {
   install({ addon: null });
   assert.equal(await resolveVod("m:5"), null);
+});
+
+test("tope de 3 streams: no sigue llamando al resolver", async () => {
+  let calls = 0;
+  install({ addon: [1, 2, 3, 4, 5].map((i) => ({ url: "https://host/embed/" + i })), resolver: async (_d, _m, a) => { calls++; return { streams: [{ url: a.url + ".mp4", kind: "mp4" }] }; } });
+  const r = await resolveVod("m:5");
+  assert.equal(calls, 3);
+  assert.equal(r.alternatives.length, 2);
 });

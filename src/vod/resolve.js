@@ -1,8 +1,9 @@
-import { parseRef } from "../plugin.js";
+import { parseRef } from "../ref.js";
 import { makeStremio } from "../tv/stremio.js";
 import { tmdbDetails } from "./tmdb.js";
 
 export const VOD_ADDONS = ["https://torrentio.strem.fun", "https://torrentsdb.com"];
+const MAX_STREAMS = 3;
 const DIRECT = /\.(m3u8|mp4)(\?|#|$)/i;
 
 function normalize(s) {
@@ -27,6 +28,7 @@ export async function resolveVod(ref, addons = VOD_ADDONS) {
   const streams = [];
   const seen = new Set();
   for (const s of found) {
+    if (streams.length >= MAX_STREAMS) break; // tope: no seguir llamando al resolver
     if (seen.has(s.url)) continue;
     seen.add(s.url);
     if (DIRECT.test(s.url)) {

@@ -9,16 +9,17 @@ const FIX = {
   "/tv/123/season/1": { episodes: [{ episode_number: 1, name: "Uno" }, { episode_number: 2, name: "Dos" }] },
   "/trending/movie/week": { results: [{ id: 1, title: "A" }], total_pages: 3 },
 };
-function install(status = 200) {
+let seen;
+function install(status = 200, extra = {}) {
+  seen = [];
   globalThis.kino = {
     storage: { get: () => undefined },
-    secret: () => "FAKEKEY",
-    fetch: async (url) => {
-      const u = new URL(url);
-      assert.equal(u.hostname, "api.themoviedb.org");
-      const body = FIX[u.pathname.replace("/3", "")];
-      const ok = status === 200 && !!body;
-      return { ok, status: ok ? 200 : status === 200 ? 404 : status, json: () => body };
+    tmdb: async (path, params) => {
+      seen.push([path, params]);
+      if (extra.tmdb) return extra.tmdb(path, params);
+      const body = FIX[path];
+      if (status !== 200 || !body) throw Object.assign(new Error("tmdb"), { code: status === 200 ? "not_found" : "bad_key" });
+      return body;
     },
   };
 }
@@ -32,13 +33,10 @@ test("search maps refs", async () => {
   for (const c of r) assert.match(c.id, /^[A-Za-z0-9._~-]{1,128}$/);
 });
 
-test("search usa query.q (no [object Object])", async () => {
+test("search usa query.q y params como objeto sin api_key", async () => {
   install();
-  const seen = [];
-  const f = globalThis.kino.fetch;
-  globalThis.kino.fetch = async (u) => { seen.push(u); return f(u); };
   await tmdbSearch({ q: "batman" });
-  assert.ok(seen.some((u) => new URL(u).searchParams.get("query") === "batman"), seen.join());
+  assert.deepEqual(seen[0], ["/search/multi", { language: "es-MX", query: "batman" }]);
   assert.deepEqual(await tmdbSearch({ q: "  " }), []);
 });
 
@@ -49,7 +47,14 @@ test("browse and details", async () => {
   assert.equal(b.items[0].kind, "movie");
   assert.match(b.items[0].id, /^[A-Za-z0-9._~-]{1,128}$/);
   assert.equal(b.next, "2");
-  assert.equal((await tmdbDetails("m:5")).imdb_id, "tt1");
+  assert.deepEqual(b.items[0].ids, { tmdb: 1 });
+  const d = await tmdbDetails("m:5");
+  assert.equal(d.imdb_id, "tt1");
+  assert.deepEqual(d.ids, { tmdb: 5 }); // "tt1" no cumple ^tt\d{5,10}$
+  install(200, { tmdb: async () => ({ id: 5, title: "P", external_ids: { imdb_id: "tt1234567" } }) });
+  const d2 = await tmdbDetails("m:5");
+  assert.deepEqual(d2.ids, { tmdb: 5, imdb: "tt1234567" });
+  assert.equal(d2.imdb_id, "tt1234567");
 });
 
 test("episodes", async () => {
@@ -64,4 +69,19 @@ test("401 returns empty without throwing", async () => {
   assert.deepEqual(await tmdbBrowse("movies"), { items: [], next: null });
   assert.deepEqual(await tmdbDetails("m:5"), {});
   assert.deepEqual((await tmdbEpisodes("s:123")).episodes, []);
+});
+
+test("episodes: 10 temporadas en paralelo (máx 6), mismo orden", async () => {
+  let active = 0, peak = 0;
+  install(200, { tmdb: async (path) => {
+    if (path === "/tv/9") return { id: 9, seasons: Array.from({ length: 10 }, (_, i) => ({ season_number: i + 1 })) };
+    const n = Number(path.split("/").pop());
+    active++; peak = Math.max(peak, active);
+    await new Promise((r) => setTimeout(r, 5 * (11 - n)));
+    active--;
+    return { episodes: [{ episode_number: 1 }] };
+  } });
+  const { episodes } = await tmdbEpisodes("s:9");
+  assert.deepEqual(episodes.map((e) => e.season), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(peak, 6);
 });

@@ -6,6 +6,7 @@ function mock() {
   const urls = [];
   globalThis.kino = {
     secret: () => "k",
+    tmdb: async (p) => { urls.push("themoviedb " + p); return {}; },
     storage: { get: () => null, set() {} },
     log() {},
     fetch: async (u) => { urls.push(String(u)); return { ok: false, status: 500, text: () => "", json: () => ({}) }; },
