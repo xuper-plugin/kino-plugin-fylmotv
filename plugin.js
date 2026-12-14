@@ -116,6 +116,29 @@ async function resolvePublicIptv(mediaId, raw) {
   return id ? addons.resolve(id) : null;
 }
 
+// src/catalog/load.js
+var INDEX_V2_URL = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/index-v2.json";
+var KEY = "catalogBase";
+var POLL_MS = 500;
+async function ensureCatalog() {
+  const r = await kino.fetch(INDEX_V2_URL, { timeoutMs: 8e3 });
+  if (!r.ok) throw new Error(`catalog index HTTP ${r.status}`);
+  const ix = r.json();
+  if (!ix || ix.schema !== 2 || !ix.base || !Array.isArray(ix.base.parts)) throw new Error("bad catalog index");
+  const tag = `${ix.base.id}:${ix.base.parts.map((p) => p.sha256).join(",")}`;
+  if (kino.storage.get(KEY) === tag) return;
+  for (const p of ix.base.parts) {
+    const { job } = await kino.catalog.importFile({ url: p.url, sha256: p.sha256, gzip: true });
+    for (; ; ) {
+      const st = await kino.catalog.importStatus(job);
+      if (st.state === "done") break;
+      if (st.state === "failed") throw Object.assign(new Error(st.error?.message || "import failed"), { code: st.error?.code });
+      await kino.sleep(POLL_MS);
+    }
+  }
+  kino.storage.set(KEY, tag);
+}
+
 // src/vod/tmdb.js
 var API = "https://api.themoviedb.org/3";
 var IMG = "https://image.tmdb.org/t/p/";
@@ -185,6 +208,84 @@ async function tmdbEpisodes(ref) {
   return { series: info(tv, "s"), episodes: episodes2 };
 }
 
+// src/ui/home.js
+var MAX_CATS = 4;
+var MAX_ITEMS = 30;
+var PAGE = 100;
+var MAX_PAGES = 5;
+var safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
+var vodItem = (kind) => (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.title, kind, poster: c.poster, year: c.year });
+var liveItem = (d) => ({ id: safeId(d.ref), ref: d.ref, title: d.name, kind: "live", poster: d.logo || void 0 });
+async function vodRow(section2, kind, id, title, genre) {
+  const { items } = await tmdbBrowse(section2);
+  return { id, title, ref: `browse:${section2}`, genre, items: items.slice(0, MAX_ITEMS).map(vodItem(kind)) };
+}
+async function liveRows() {
+  await ensureCatalog();
+  const by = { tv: /* @__PURE__ */ new Map(), radio: /* @__PURE__ */ new Map() };
+  for (let p = 0; p < MAX_PAGES; p++) {
+    const { items, total } = await kino.catalog.search({ limit: PAGE, offset: p * PAGE });
+    for (const it of items) {
+      const d = it.data;
+      if (!d || !by[d.kind] || !d.category) continue;
+      const m = by[d.kind], list = m.get(d.category) || m.set(d.category, []).get(d.category);
+      if (list.length < MAX_ITEMS) list.push(liveItem(d));
+    }
+    if ((p + 1) * PAGE >= total) break;
+  }
+  const rows = [];
+  for (const [kind, label, genre] of [["tv", "TV", "entretenimiento"], ["radio", "Radio", "musica"]]) {
+    for (const [cat, items] of [...by[kind]].sort((a, b) => b[1].length - a[1].length).slice(0, MAX_CATS)) {
+      rows.push({ id: `${kind}-${safeId(cat)}`, title: `${label}: ${cat}`, genre, items });
+    }
+  }
+  return rows;
+}
+async function homeRows() {
+  const jobs = [
+    vodRow("movies", "movie", "vod-movies", "Pel\xEDculas en tendencia", "peliculas"),
+    vodRow("series", "series", "vod-series", "Series en tendencia", "series"),
+    liveRows()
+  ];
+  const out = [];
+  for (const r of await Promise.allSettled(jobs)) {
+    if (r.status !== "fulfilled") continue;
+    for (const row of [].concat(r.value)) if (row.items.length) out.push(row);
+  }
+  return out;
+}
+
+// src/theme.js
+var THEME = { accent: "#10bd8e", bg: "#000000", panel: "#1b1e22", text: "#f6f7f7", muted: "#aeb4ba", cta: "#078948" };
+
+// src/ui/screen.js
+var ENTRIES = [
+  { id: "movies", icon: "movie", es: "Pel\xEDculas", en: "Movies" },
+  { id: "series", icon: "tv", es: "Series", en: "Series" },
+  { id: "tv", icon: "live_tv", es: "TV", en: "TV" },
+  { id: "radio", icon: "radio", es: "Radio", en: "Radio" }
+];
+function menuScreen() {
+  const tile = (e) => ({
+    type: "ListTile",
+    key: "menu-" + e.id,
+    leading: { type: "Icon", key: `menu-${e.id}-icon`, name: e.icon, color: THEME.accent },
+    title: e.es,
+    titleEn: e.en,
+    onTap: "nav." + e.id
+  });
+  return { type: "Scaffold", root: { onBack: { go: { close: true } } }, body: { type: "SingleChildScrollView", key: "menu", children: [
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, color: THEME.accent, padding: { x: 16, y: 8 }, text: "FYLMOTV", textEn: "FYLMOTV" },
+    ...ENTRIES.map(tile)
+  ] } };
+}
+function menuEvent(ev) {
+  const name = ev && (ev.name != null ? ev.name : ev.event);
+  const e = ENTRIES.find((x) => "nav." + x.id === name);
+  if (!e) return null;
+  return { go: { browse: { ref: "browse:" + e.id, title: e.es, titleEn: e.en } } };
+}
+
 // src/vod/resolve.js
 var VOD_ADDONS = ["https://torrentio.strem.fun", "https://torrentsdb.com"];
 var DIRECT = /\.(m3u8|mp4)(\?|#|$)/i;
@@ -239,7 +340,7 @@ function parseRef2(ref) {
   return null;
 }
 async function home() {
-  return [];
+  return await homeRows();
 }
 async function browse(ref, cursor) {
   const r = parseRef2(ref);
@@ -270,10 +371,10 @@ async function resolve(ref) {
   return null;
 }
 async function screen() {
-  return null;
+  return menuScreen();
 }
-async function screenEvent() {
-  return null;
+async function screenEvent(ev) {
+  return menuEvent(ev);
 }
 async function liveCategories() {
   return [];

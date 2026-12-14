@@ -1,6 +1,8 @@
 import { resolveRadio } from "./radio/tunein.js";
 import { resolvePluto } from "./tv/pluto.js";
 import { resolvePublicIptv } from "./tv/publicIptv.js";
+import { homeRows } from "./ui/home.js";
+import { menuScreen, menuEvent } from "./ui/screen.js";
 import { resolveVod } from "./vod/resolve.js";
 import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes } from "./vod/tmdb.js";
 
@@ -13,7 +15,7 @@ export function parseRef(ref) {
 }
 
 // Stubs: se implementan en tareas siguientes.
-export async function home() { return []; }
+export async function home() { return await homeRows(); }
 export async function browse(ref, cursor) {
   const r = parseRef(ref);
   const section = r && r.kind === "browse" ? r.id : null;
@@ -37,8 +39,8 @@ export async function resolve(ref) {
   if (r.kind === "m" || r.kind === "e") return await resolveVod(ref); // VOD: { streams: [] }
   return null;
 }
-export async function screen() { return null; }
-export async function screenEvent() { return null; }
+export async function screen() { return menuScreen(); }
+export async function screenEvent(ev) { return menuEvent(ev); }
 
 // Capability "channels" (stubs).
 export async function liveCategories() { return []; }
