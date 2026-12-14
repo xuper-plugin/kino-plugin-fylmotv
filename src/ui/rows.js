@@ -4,6 +4,7 @@ import { nameOf } from "../genres.js";
 import { trendingOf, historySlides } from "./hero.js";
 import { numberArt } from "./brand.js";
 import { snap } from "./shell.js";
+import { channelRail } from "../live/card.js";
 import { readLivePreview, liveCards } from "../live/live.js";
 
 export const TOP_N = 10;
@@ -106,7 +107,7 @@ export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen =
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
   const pv = readLivePreview();
-  const liveRow = (id, es, en, list) => { const items = liveCards(list); if (items.length) out.push(railNode({ id, title: es, titleEn: en, items })); };
+  const liveRow = (id, es, en, list) => { const items = liveCards(list); if (items.length) out.push(channelRail("rail-" + slug(id), es, en, items)); };
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv);
   if (top.length) out.push(top10Node(top, { ...(topH ? { h: topH } : {}), focus }));
   if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio);

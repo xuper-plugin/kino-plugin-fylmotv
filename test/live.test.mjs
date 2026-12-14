@@ -56,7 +56,9 @@ test("live: the page draws loading, then the grid; events set the state", async 
   assert.match(tree({}), /Cargando/);
   install(async () => ok(gz(TV)));
   await ensureLive("tv");
-  assert.match(tree({}), /titleGrid/);
+  assert.match(tree({}), /"GridView"/);
+  assert.match(tree({}), /"fit":"contain"/);
+  assert.match(tree({}), /"kind":"live"/);
   assert.match(tree({ liveQuery: "zzz" }), /Sin canales/);
   assert.deepEqual((await screenEvent({ name: "liveCat.tv-cine" })).state, { liveCat: "tv-cine", liveQuery: "" });
   assert.deepEqual((await screenEvent({ name: "liveSearch", value: " x " })).state, { liveQuery: "x", liveCat: "" });

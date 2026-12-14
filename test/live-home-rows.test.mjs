@@ -22,9 +22,12 @@ test("homeRows: TV en vivo right before the Top 10, Radio right after; absent wi
   const keys = homeRows(data, "all").map((n) => n.key);
   assert.deepEqual(keys.slice(0, 3), ["rail-live_tv", "top10", "rail-live_radio"]);
   const tv = homeRows(data, "all")[0];
-  assert.equal(tv.title, "TV en vivo");
-  assert.equal(tv.items[0].ref, "tv:a");
-  assert.equal(homeRows(data, "all")[2].items[0].ref, "radio:b");
+  const flat = (n) => [n, ...(n.children || []).flatMap(flat)];
+  const cardOf = (n) => flat(n).find((x) => x.onTap);
+  assert.equal(flat(tv).find((x) => x.type === "Text").text, "TV en vivo");
+  assert.equal(cardOf(tv).onTap.go.title.ref, "tv:a");
+  assert.equal(flat(tv).find((x) => x.type === "Image").fit, "contain");
+  assert.equal(cardOf(homeRows(data, "all")[2]).onTap.go.title.ref, "radio:b");
   const none = homeRows({ rows: [] }, "all").map((n) => n.key);
   assert.deepEqual(none.slice(0, 2), ["rail-live_tv", "rail-live_radio"]);
   clearLive();

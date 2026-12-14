@@ -2,6 +2,7 @@
 // (liveQuery, liveCat) and of the kept lists (src/live/live.js); the events in plugin.js load them.
 import { shell, navChips, sp } from "../ui/shell.js";
 import { caps } from "../ui/caps.js";
+import { channelGrid } from "./card.js";
 import { readLive, liveCats, liveList } from "./live.js";
 
 export const LIVE_TICK = "liveTick";
@@ -23,7 +24,7 @@ export function liveView(ctx, section) {
   const msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin(es, en) }];
   const content = !loaded ? (state.liveFailed ? msg("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg("liveLoading", "Cargando…", "Loading…"))
     : !items.length ? msg("liveNone", "Sin canales para esta búsqueda.", "No channels for this search.")
-      : [{ type: "titleGrid", key: "liveGrid", items, columns: tv ? 6 : 3, flex: 1, done: true }];
+      : [channelGrid(items, tv ? 6 : 3)];
   const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...(tv ? [] : [navChips(section)]),
     { type: "TextField", key: "liveSearch", kind: "search", maxLines: 1, value: q, ...twin("Buscar canales", "Search channels", "hintText"),
