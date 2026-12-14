@@ -7,12 +7,13 @@ export function channelCard(ch, { w } = {}) {
   const k = "chan-" + slug(ch.id || ch.ref);
   const badge = { type: "Row", key: k + "-badge", background: "error", radius: "small", padding: { top: 4, bottom: 4, start: 8, end: 8 }, positioned: { top: 8, left: 8 },
     children: [{ type: "Text", key: k + "-badgeT", style: "caption", bold: true, ...twin("EN VIVO", "LIVE") }] };
-  // the box is a fixed-height surface; the logo fills it with fit:"contain" (whole logo, letterboxed, never cropped)
+  // a fixed 96x96 logo with fit:"contain" (whole logo, letterboxed, never cropped) is the non-positioned child that sizes the
+  // box; the badge floats over it. (An Image with `aspect` crops to COVER, so no aspect here — explicit h+w + contain.)
   const face = ch.poster
-    ? [{ type: "Image", key: k + "-logo", url: ch.poster, fit: "contain", positioned: { top: 8, left: 8, right: 8, bottom: 8 }, alt: ch.title, altEn: ch.title }, badge]
-    : [{ type: "Column", key: k + "-ph", positioned: { top: 0, left: 0, right: 0, bottom: 0 }, align: "center", justify: "center", padding: 8, children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin(ch.title, ch.title) }] }, badge];
-  return { type: "Column", key: k, gap: 8, ...(w ? { w } : { flex: 1 }), onTap: { go: { title: { ref: ch.ref, kind: "live", id: ch.id, title: ch.title } } }, children: [
-    { type: "Stack", key: k + "-box", radius: "medium", background: "surface", h: 120, children: face },
+    ? [{ type: "Image", key: k + "-logo", url: ch.poster, fit: "contain", h: 96, w: 96, alt: ch.title, altEn: ch.title }, badge]
+    : [{ type: "Column", key: k + "-ph", h: 96, w: 96, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 8, children: [{ type: "Text", key: k + "-phT", style: "caption", textAlign: "center", maxLines: 2, ...twin(ch.title, ch.title) }] }, badge];
+  return { type: "Column", key: k, gap: 8, crossAxisAlignment: "center", ...(w ? { w } : { flex: 1 }), onTap: { go: { title: { ref: ch.ref, kind: "live", id: ch.id, title: ch.title } } }, children: [
+    { type: "Stack", key: k + "-box", radius: "medium", background: "surface", children: face },
     { type: "Text", key: k + "-name", style: "caption", maxLines: 2, ...twin(ch.title, ch.title) },
   ] };
 }
