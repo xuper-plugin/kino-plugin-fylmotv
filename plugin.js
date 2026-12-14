@@ -1933,7 +1933,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.5",
+  version: "0.2.6",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2035,7 +2035,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "5561dd494d1d113f591176c5834fe9455a52d9e903d78f8423e1c179860f403737672e5c0c4cee3f22b9ba94b7e7bb22d9a1c2f494709b8e7b5a72db8666f103"
+    value: "acb70feb0265f5daf405f8ee1f74082c607bc69911e0c55b7003d857f57241f72b79a8decaf27da3ac7a7d1d672034bc9719b16d3021166968b28c96a1e28308"
   }
 };
 
@@ -3531,7 +3531,54 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop, grace
     pump();
   });
 }
+var GATED = [[null, "fetch"], [null, "tmdb"], [null, "sleep"], ["browser", "capture"], ["plugins", "call"]];
+var gate = { closed: false, pending: 0, sleep: null };
+function armGate() {
+  gate.closed = false;
+  if (typeof kino === "undefined" || !kino) return;
+  for (const [ns, fn] of GATED) {
+    const obj = ns ? kino[ns] : kino;
+    const real = obj && obj[fn];
+    if (typeof real !== "function" || real.gated) continue;
+    if (fn === "sleep") gate.sleep = real;
+    const wrapped = function(...a) {
+      if (gate.closed) return Promise.reject(new Error("vod: abandoned"));
+      gate.pending++;
+      let p;
+      try {
+        p = Promise.resolve(real.apply(obj, a));
+      } catch (e) {
+        gate.pending--;
+        throw e;
+      }
+      return p.finally(() => {
+        gate.pending--;
+      });
+    };
+    wrapped.gated = true;
+    try {
+      obj[fn] = wrapped;
+    } catch {
+    }
+  }
+}
+async function drainGate() {
+  gate.closed = true;
+  try {
+    while (gate.pending > 0 && gate.sleep) await gate.sleep(50);
+  } finally {
+    gate.closed = false;
+  }
+}
 async function resolveVod(ref, sources = SOURCES2, opts = {}) {
+  armGate();
+  try {
+    return await pickVod(ref, sources, opts);
+  } finally {
+    await drainGate();
+  }
+}
+async function pickVod(ref, sources, opts) {
   const r = parseRef(ref);
   if (!r || r.kind !== "m" && r.kind !== "e") return null;
   const parsed = r.kind === "m" ? { kind: "movie", id: r.id } : { kind: "episode", id: r.id, season: r.season, episode: r.episode };
