@@ -4,6 +4,24 @@ import { caps } from "./caps.js";
 import { shell, snap, sp, navChips } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
 import { homeRows } from "./rows.js";
+import { LOGO } from "../logo.js";
+
+export const PIN_YES = "pinYes";
+export const PIN_NO = "pinNo";
+/** Once, on a phone: invite the person to pin FYLMOTV to Android's home screen (Kino's go.addShortcut, as ClaudIA; the launcher confirms). */
+export const askPin = (ctx) => !(ctx && ctx.device === "tv") && (() => { try { return !kino.storage.get("pinAsked"); } catch { return false; } })();
+// flat on purpose (a Column, no Card): Kino allows 10 levels and the home's rows already sit 5 deep
+const pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, children: [
+  { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
+    { type: "CircleAvatar", key: "home-pin-av", image: LOGO, radius: 20, labelText: "FYLMOTV" },
+    { type: "Text", key: "home-pin-h", style: "p", bold: true, flex: 1, text: "Agrega FYLMOTV a tu pantalla de inicio", textEn: "Add FYLMOTV to your home screen" },
+  ] },
+  { type: "Text", key: "home-pin-s", style: "caption", color: "muted", text: "Ábrela de un toque, sin buscarla en Kino.", textEn: "Open it with one tap, without looking for it in Kino." },
+  { type: "Row", key: "home-pin-b", fill: true, justify: "end", gap: 8, children: [
+    { type: "TextButton", key: "home-pin-no", labelText: "Ahora no", labelTextEn: "Not now", onPressed: { event: PIN_NO } },
+    { type: "Button", variant: "primary", key: "home-pin-yes", icon: "add", labelText: "Agregar", labelTextEn: "Add", onPressed: { event: PIN_YES } },
+  ] },
+] });
 
 export const HOME_TICK = "homeTick"; // the timer event that loads the data (a state flag `homeLoad` keeps it running)
 export const HOME_RETRY = "homeRetry";
@@ -80,7 +98,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
       : [railSkeleton(1), railSkeleton(2)])];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || (ctx && ctx.device === "tv") ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...rows] },
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...(section === "home" && askPin(ctx) ? [pinInvite()] : []), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
   return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });

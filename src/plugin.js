@@ -23,8 +23,8 @@ import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
-import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen } from "./ui/home.js";
-import { sectionTree } from "./ui/section.js";
+import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO } from "./ui/home.js";
+import { sectionTree, clearTreeCache } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
 import { fourkView } from "./fourk/page.js";
@@ -786,6 +786,12 @@ export async function screenEvent(ev) {
         const s = status();
         const pct = Math.min(99, s.total ? Math.floor((s.cursor / s.total) * 100) : 0);
         return { toast: { text: `Espera a que termine de importarse el catálogo (${pct} %). La búsqueda se activa al terminar.`, textEn: `Wait for the catalog to finish importing (${pct} %). Search turns on when it finishes.`, role: "info" } };
+      }
+      case PIN_YES:
+      case PIN_NO: { // the "add FYLMOTV to your home screen" card (Inicio, phone): asked once; Add pins Kino's launcher shortcut
+        try { kino.storage.set("pinAsked", "1"); } catch { /* no storage: the card stays */ }
+        clearTreeCache();
+        return name === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
       }
       case "open": {
         if (!isSupporter()) return { state: { ready: true }, focus: "pwEnter" }; // the welcome: the TV opens on Ingresar, not on the Close
