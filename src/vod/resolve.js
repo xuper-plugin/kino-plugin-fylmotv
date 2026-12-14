@@ -1,5 +1,6 @@
 import { parseRef } from "../ref.js";
 import { SOURCES } from "./sources/index.js";
+import { abort } from "./abort.js";
 
 const CONCURRENCY = 6;
 const DEADLINE_MS = 15000; // Kino gives resolve() 20 s without a browser
@@ -72,41 +73,10 @@ function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop, graceMs
   });
 }
 
-// Kino answers resolve() only once every pending async call of the plugin has settled, so a source we stopped waiting
-// for still holds the answer (embed69: +23 s on a phone). After the pick the gate is shut: these calls reject at once,
-// the abandoned sources die at their next step, and the gate reopens when the calls already in flight have settled.
-const GATED = [[null, "fetch"], [null, "tmdb"], [null, "sleep"], ["browser", "capture"], ["plugins", "call"]];
-const gate = { closed: false, pending: 0, sleep: null };
-
-function armGate() {
-  gate.closed = false;
-  if (typeof kino === "undefined" || !kino) return;
-  for (const [ns, fn] of GATED) {
-    const obj = ns ? kino[ns] : kino;
-    const real = obj && obj[fn];
-    if (typeof real !== "function" || real.gated) continue;
-    if (fn === "sleep") gate.sleep = real;
-    const wrapped = function (...a) {
-      if (gate.closed) return Promise.reject(new Error("vod: abandoned"));
-      gate.pending++;
-      let p;
-      try { p = Promise.resolve(real.apply(obj, a)); } catch (e) { gate.pending--; throw e; }
-      return p.finally(() => { gate.pending--; });
-    };
-    wrapped.gated = true;
-    try { obj[fn] = wrapped; } catch { /* a read-only host object: no gate, only slower */ }
-  }
-}
-
-async function drainGate() {
-  gate.closed = true;
-  try { while (gate.pending > 0 && gate.sleep) await gate.sleep(50); } finally { gate.closed = false; }
-}
-
 /** ref (m:<tmdb> | e:<tmdb>:<s>:<e>) -> best stream with the rest as alternatives, or null. Never throws. */
 export async function resolveVod(ref, sources = SOURCES, opts = {}) {
-  armGate();
-  try { return await pickVod(ref, sources, opts); } finally { await drainGate(); }
+  abort.on = false;
+  try { return await pickVod(ref, sources, opts); } finally { abort.on = true; } // see abort.js
 }
 
 async function pickVod(ref, sources, opts) {

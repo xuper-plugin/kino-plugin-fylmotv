@@ -20,9 +20,9 @@ test("exports", () => {
   for (const f of "home,browse,search,details,episodes,resolve,screen,screenEvent".split(",")) assert.equal(typeof plugin[f], "function", f);
 });
 
-test("manifest: fetchHosts, sin tmdbKey ni hosts muertos, 0.2.6", () => {
+test("manifest: fetchHosts, sin tmdbKey ni hosts muertos, 0.2.7", () => {
   assert.equal(m.fetchHosts, "any");
-  assert.equal(m.version, "0.2.6");
+  assert.equal(m.version, "0.2.7");
   assert.equal(m.secrets, undefined);
   assert.ok(!m.hosts.includes("api.themoviedb.org") && !m.hosts.includes("fayatv.stravo.site") && m.hosts.includes("image.tmdb.org"));
 });

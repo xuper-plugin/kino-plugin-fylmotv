@@ -794,6 +794,9 @@ __export(frembed_exports, {
   resolve: () => resolve2
 });
 
+// src/vod/abort.js
+var abort = { on: false };
+
 // src/vod/door.js
 var RESOLVER2 = "resolver";
 var HLS_MIME = "application/x-mpegURL";
@@ -829,6 +832,7 @@ async function captureStreams(embedUrl, referer) {
   return out;
 }
 async function viaResolver(embedUrl, { referer, label } = {}) {
+  if (abort.on) return null;
   let res = null;
   try {
     res = await kino.plugins.call(RESOLVER2, "resolve", { url: embedUrl, referer: referer || null });
@@ -837,6 +841,7 @@ async function viaResolver(embedUrl, { referer, label } = {}) {
   }
   let streams = res && Array.isArray(res.streams) ? res.streams.filter((x) => x && x.url && x.kind !== "bytes") : [];
   const subtitles = res && Array.isArray(res.subtitles) ? res.subtitles.filter((x) => x && x.lang && x.url) : [];
+  if (abort.on) return null;
   if (!streams.length && !(res && res.error === "dead")) streams = await captureStreams(embedUrl, referer);
   const s = pickBest(streams);
   if (!s) return null;
@@ -1933,7 +1938,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.6",
+  version: "0.2.7",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2035,7 +2040,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "acb70feb0265f5daf405f8ee1f74082c607bc69911e0c55b7003d857f57241f72b79a8decaf27da3ac7a7d1d672034bc9719b16d3021166968b28c96a1e28308"
+    value: "c2d83d7ce6dbd9582fb4c2616006e6f1a42d90e05ea17a05755d60a3244232bfa34e8e030ac4adbf5ceaa93e5b510182729182121af1bee8034d756da2c3c305"
   }
 };
 
@@ -2087,7 +2092,12 @@ function makeRequester(kino2, { budget = 12, deadline = Date.now() + 8e3, pools 
   }
   async function once(url, opts, timing = {}) {
     if (!fetchAllowed(kino2, url)) throw makeLocalError("host_not_allowed", "host not declared: " + hostOf2(url));
+    if (abort.on) throw makeLocalError("unavailable", "abandoned before " + url);
     await acquire();
+    if (abort.on) {
+      release();
+      throw makeLocalError("unavailable", "abandoned before " + url);
+    }
     try {
       if (used >= budget) throw makeLocalError("unavailable", "budget spent at " + url);
       if (pools.some((p) => p.left <= 0)) throw makeLocalError("unavailable", "call allowance spent at " + url);
@@ -3531,51 +3541,12 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop, grace
     pump();
   });
 }
-var GATED = [[null, "fetch"], [null, "tmdb"], [null, "sleep"], ["browser", "capture"], ["plugins", "call"]];
-var gate = { closed: false, pending: 0, sleep: null };
-function armGate() {
-  gate.closed = false;
-  if (typeof kino === "undefined" || !kino) return;
-  for (const [ns, fn] of GATED) {
-    const obj = ns ? kino[ns] : kino;
-    const real = obj && obj[fn];
-    if (typeof real !== "function" || real.gated) continue;
-    if (fn === "sleep") gate.sleep = real;
-    const wrapped = function(...a) {
-      if (gate.closed) return Promise.reject(new Error("vod: abandoned"));
-      gate.pending++;
-      let p;
-      try {
-        p = Promise.resolve(real.apply(obj, a));
-      } catch (e) {
-        gate.pending--;
-        throw e;
-      }
-      return p.finally(() => {
-        gate.pending--;
-      });
-    };
-    wrapped.gated = true;
-    try {
-      obj[fn] = wrapped;
-    } catch {
-    }
-  }
-}
-async function drainGate() {
-  gate.closed = true;
-  try {
-    while (gate.pending > 0 && gate.sleep) await gate.sleep(50);
-  } finally {
-    gate.closed = false;
-  }
-}
 async function resolveVod(ref, sources = SOURCES2, opts = {}) {
-  armGate();
+  abort.on = false;
   try {
     return await pickVod(ref, sources, opts);
   } finally {
-    await drainGate();
+    abort.on = true;
   }
 }
 async function pickVod(ref, sources, opts) {

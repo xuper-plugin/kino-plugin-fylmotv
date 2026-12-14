@@ -1,3 +1,4 @@
+import { abort } from "../../abort.js";
 import { urlDeclared } from "./hosts.js";
 
 export const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -40,7 +41,9 @@ export function makeRequester(kino, { budget = 12, deadline = Date.now() + 8000,
   async function once(url, opts, timing = {}) {
     // An undeclared host would pause playback on a host question: refused here, never asked.
     if (!fetchAllowed(kino, url)) throw makeLocalError("host_not_allowed", "host not declared: " + hostOf(url));
+    if (abort.on) throw makeLocalError("unavailable", "abandoned before " + url);
     await acquire();
+    if (abort.on) { release(); throw makeLocalError("unavailable", "abandoned before " + url); }
     try {
       if (used >= budget) throw makeLocalError("unavailable", "budget spent at " + url);
       if (pools.some((p) => p.left <= 0)) throw makeLocalError("unavailable", "call allowance spent at " + url);

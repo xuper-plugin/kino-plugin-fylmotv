@@ -3,6 +3,8 @@
 // cannot open the hidden web view, so a gated/own-player host comes back empty or needs_browser; then we
 // capture it in fylmotv's own WebView (needs "browser": true). Returns { url, mime?, headers?, label?,
 // subtitles? } or null. Adapted from kino-plugin-latino's resolve-door.
+import { abort } from "./abort.js";
+
 const RESOLVER = "resolver";
 const HLS_MIME = "application/x-mpegURL";
 const CAPTURE_MS = 18000;
@@ -36,6 +38,7 @@ async function captureStreams(embedUrl, referer) {
 
 /** Resolve one embed through the kino-resolver, falling back to a WebView capture. */
 export async function viaResolver(embedUrl, { referer, label } = {}) {
+  if (abort.on) return null;
   let res = null;
   try {
     res = await kino.plugins.call(RESOLVER, "resolve", { url: embedUrl, referer: referer || null });
@@ -45,6 +48,7 @@ export async function viaResolver(embedUrl, { referer, label } = {}) {
   let streams = res && Array.isArray(res.streams) ? res.streams.filter((x) => x && x.url && x.kind !== "bytes") : [];
   const subtitles = res && Array.isArray(res.subtitles) ? res.subtitles.filter((x) => x && x.lang && x.url) : [];
   // A player the resolver read as gone (deleted/blocked) has nothing a capture could find either.
+  if (abort.on) return null;
   if (!streams.length && !(res && res.error === "dead")) streams = await captureStreams(embedUrl, referer);
   const s = pickBest(streams);
   if (!s) return null;

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveVod } from "../src/vod/resolve.js";
+import { viaResolver } from "../src/vod/door.js";
 import { resolve as cinejoyResolve } from "../src/vod/sources/cinejoy.js";
 
 function install({ capture, subs } = {}) {
@@ -172,17 +173,16 @@ test("agregador: tras el primer stream espera solo la gracia, no el deadline", a
   assert.equal(r.url, "https://a/x.m3u8");
 });
 
-test("agregador: las fuentes abandonadas mueren al decidir (Kino espera a todo lo pendiente) y la compuerta se reabre", async () => {
+test("agregador: al decidir, las fuentes abandonadas dejan de llamar al resolver (Kino espera a todo lo pendiente)", async () => {
   let calls = 0;
-  globalThis.kino = { sleep, fetch: async () => { calls++; await sleep(100); return { ok: true } } };
-  const loop = { id: "loop", kinds: ["movie"], resolve: async () => { for (let i = 0; i < 50; i++) await kino.fetch("https://x/"); return null; } };
-  const srcs = [fake("a", () => ({ url: "https://a/x.m3u8" })), loop];
+  globalThis.kino = { sleep, plugins: { call: async () => { calls++; await sleep(100); return { streams: [] }; } } };
+  const loop = { id: "loop", kinds: ["movie"], resolve: async () => { for (let i = 0; i < 50; i++) await viaResolver("https://e/x"); return null; } };
   const t = Date.now();
-  const r = await resolveVod("m:1", srcs, { graceMs: 300, verify: false });
+  const r = await resolveVod("m:1", [fake("a", () => ({ url: "https://a/x.m3u8" })), loop], { graceMs: 300, verify: false });
   assert.equal(r.url, "https://a/x.m3u8");
   assert.ok(Date.now() - t < 1000, `tardó ${Date.now() - t} ms`);
+  await sleep(150); // the call in flight at the pick settles
   const before = calls;
-  await sleep(1000); // without the gate the abandoned loop keeps fetching (~10 more here)
-  assert.equal(calls, before, `la fuente abandonada siguió: ${calls - before} fetches más`);
-  assert.ok((await kino.fetch("https://y/")).ok, "la compuerta quedó cerrada");
+  await sleep(1000); // without the abort the loop keeps calling (~10 more here)
+  assert.equal(calls, before, `la fuente abandonada siguió: ${calls - before} llamadas más`);
 });
