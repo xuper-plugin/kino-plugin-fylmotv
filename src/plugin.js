@@ -900,8 +900,10 @@ export async function screenEvent(ev) {
         return { state: { liveFailed: !(await ensureLive(kind)), liveAt: Date.now() } };
       }
       case "colTick": return { state: { colFailed: !(await ensureColecciones()) } };
-      case "liveSearch": return { state: { liveQuery: String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
-      case "liveClear": return { state: { liveQuery: "", liveCat: "" } };
+      case "liveSearch": return { state: { liveQuery: String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(), liveCat: "", livePage: 0 } };
+      case "liveClear": return { state: { liveQuery: "", liveCat: "", livePage: 0 } };
+      case "livePageNext": return { state: { livePage: (Number(ev && ev.state && ev.state.livePage) || 0) + 1 } };
+      case "livePagePrev": return { state: { livePage: Math.max(0, (Number(ev && ev.state && ev.state.livePage) || 0) - 1) } };
       case "fourkTick": return { state: await loadFourk(ev && ev.state && ev.state.fourkQuery) };
       case "fourkSearch": { const q = String((ev && (ev.value !== undefined ? ev.value : ev.arg)) ?? "").trim(); return { state: { fourkQuery: q, ...(await loadFourk(q)) } }; }
       case "fourkClear": return { state: { fourkQuery: "", ...(await loadFourk("")) } };
@@ -915,7 +917,7 @@ export async function screenEvent(ev) {
       case "fourkBack": return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
-        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) { // a collection's page; its tile's id is slug()ed, so match by that
           await ensureColecciones();
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
@@ -927,7 +929,7 @@ export async function screenEvent(ev) {
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);
           const out = await navigate(ev, sec);
-          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", liveFailed: !(await ensureLive(sec)) } };
+          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !(await ensureLive(sec)) } };
         }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {

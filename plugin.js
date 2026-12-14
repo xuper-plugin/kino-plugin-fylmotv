@@ -3308,6 +3308,7 @@ function sectionTree(ctx, data, section2) {
 
 // src/live/livepage.js
 var LIVE_TICK = "liveTick";
+var LIVE_PAGE = 60;
 var twin7 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 function liveView(ctx, section2) {
   const state = ctx && ctx.state || {};
@@ -3327,12 +3328,21 @@ function liveView(ctx, section2) {
   });
   const short = (t2) => String(t2).replace(/^(TV|Radio) · /, "");
   const cats = liveCats(kind).map((k) => chip(k.id, short(k.title), short(k.title)));
-  const items = liveList(kind, { cat: cur, query: q });
+  const all = liveList(kind, { cat: cur, query: q });
+  const pages = Math.max(1, Math.ceil(all.length / LIVE_PAGE));
+  const page = Math.min(Math.max(0, Number(state.livePage) || 0), pages - 1);
+  const items = all.slice(page * LIVE_PAGE, (page + 1) * LIVE_PAGE);
+  const pager = pages < 2 ? [] : [{ type: "Row", key: "livePager", gap: 8, mainAxisAlignment: "center", crossAxisAlignment: "center", children: [
+    ...page > 0 ? [{ type: "TextButton", key: "livePrev", ...twin7("Anterior", "Previous", "labelText"), onPressed: "livePagePrev" }] : [],
+    { type: "Text", key: "livePageN", style: "caption", color: "muted", ...twin7(`${page + 1} de ${pages}`, `${page + 1} of ${pages}`) },
+    ...page < pages - 1 ? [{ type: "TextButton", key: "liveNext", ...twin7("Siguiente", "Next", "labelText"), onPressed: "livePageNext" }] : []
+  ] }];
   const msg2 = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin7(es, en) }];
   const content = !loaded ? state.liveFailed ? msg2("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg2("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg2("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : cur === adultCat(kind) ? [
     msg2("liveAdultNote", "Contenido +18: solo se ve con el c\xF3digo 18+ desbloqueado (Ajustes \u25B8 Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings \u25B8 Parental control).")[0],
     { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, flex: 1, done: true }
   ] : [channelGrid(items, tv ? 6 : 3)];
+  content.push(...items.length ? pager : []);
   const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...tv ? [] : [navChips(section2)],
     {
@@ -4836,9 +4846,13 @@ async function screenEvent(ev) {
       case "colTick":
         return { state: { colFailed: !await ensureColecciones() } };
       case "liveSearch":
-        return { state: { liveQuery: String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim(), liveCat: "" } };
+        return { state: { liveQuery: String((ev && (ev.value !== void 0 ? ev.value : ev.arg)) ?? "").trim(), liveCat: "", livePage: 0 } };
       case "liveClear":
-        return { state: { liveQuery: "", liveCat: "" } };
+        return { state: { liveQuery: "", liveCat: "", livePage: 0 } };
+      case "livePageNext":
+        return { state: { livePage: (Number(ev && ev.state && ev.state.livePage) || 0) + 1 } };
+      case "livePagePrev":
+        return { state: { livePage: Math.max(0, (Number(ev && ev.state && ev.state.livePage) || 0) - 1) } };
       case "fourkTick":
         return { state: await loadFourk(ev && ev.state && ev.state.fourkQuery) };
       case "fourkSearch": {
@@ -4863,7 +4877,7 @@ async function screenEvent(ev) {
         return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
-        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "" } };
+        if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) {
           await ensureColecciones();
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
@@ -4875,7 +4889,7 @@ async function screenEvent(ev) {
         if (navSection(name) === "tv" || navSection(name) === "radio") {
           const sec = navSection(name);
           const out = await navigate(ev, sec);
-          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", liveFailed: !await ensureLive(sec) } };
+          return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !await ensureLive(sec) } };
         }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {

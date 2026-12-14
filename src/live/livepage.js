@@ -6,6 +6,8 @@ import { channelGrid } from "./card.js";
 import { readLive, liveCats, liveList, adultCat } from "./live.js";
 
 export const LIVE_TICK = "liveTick";
+/** Channels per page: Kino draws at most 600 nodes a screen (a card is 5) and the category chips take their share. */
+export const LIVE_PAGE = 60;
 const twin = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 
 export function liveView(ctx, section) {
@@ -20,7 +22,15 @@ export function liveView(ctx, section) {
     children: [{ type: "Text", key: "liveChipT-" + (id || "all"), style: "caption", ...twin(es, en) }] });
   const short = (t) => String(t).replace(/^(TV|Radio) · /, "");
   const cats = liveCats(kind).map((k) => chip(k.id, short(k.title), short(k.title)));
-  const items = liveList(kind, { cat: cur, query: q });
+  const all = liveList(kind, { cat: cur, query: q });
+  const pages = Math.max(1, Math.ceil(all.length / LIVE_PAGE));
+  const page = Math.min(Math.max(0, Number(state.livePage) || 0), pages - 1);
+  const items = all.slice(page * LIVE_PAGE, (page + 1) * LIVE_PAGE);
+  const pager = pages < 2 ? [] : [{ type: "Row", key: "livePager", gap: 8, mainAxisAlignment: "center", crossAxisAlignment: "center", children: [
+    ...(page > 0 ? [{ type: "TextButton", key: "livePrev", ...twin("Anterior", "Previous", "labelText"), onPressed: "livePagePrev" }] : []),
+    { type: "Text", key: "livePageN", style: "caption", color: "muted", ...twin(`${page + 1} de ${pages}`, `${page + 1} of ${pages}`) },
+    ...(page < pages - 1 ? [{ type: "TextButton", key: "liveNext", ...twin("Siguiente", "Next", "labelText"), onPressed: "livePageNext" }] : []),
+  ] }];
   const msg = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin(es, en) }];
   const content = !loaded ? (state.liveFailed ? msg("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg("liveLoading", "Cargando…", "Loading…"))
     : !items.length ? msg("liveNone", "Sin canales para esta búsqueda.", "No channels for this search.")
@@ -29,6 +39,7 @@ export function liveView(ctx, section) {
         ? [msg("liveAdultNote", "Contenido +18: solo se ve con el código 18+ desbloqueado (Ajustes ▸ Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings ▸ Parental control).")[0],
           { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, flex: 1, done: true }]
         : [channelGrid(items, tv ? 6 : 3)];
+  content.push(...(items.length ? pager : []));
   const body = { type: "Column", key: "livePage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...(tv ? [] : [navChips(section)]),
     { type: "TextField", key: "liveSearch", kind: "search", maxLines: 1, value: q, ...twin("Buscar canales", "Search channels", "hintText"),

@@ -60,9 +60,9 @@ test("live: the page draws loading, then the grid; events set the state", async 
   assert.match(tree({}), /"fit":"contain"/);
   assert.match(tree({}), /"kind":"live"/);
   assert.match(tree({ liveQuery: "zzz" }), /Sin canales/);
-  assert.deepEqual((await screenEvent({ name: "liveCat.tv-cine" })).state, { liveCat: "tv-cine", liveQuery: "" });
-  assert.deepEqual((await screenEvent({ name: "liveSearch", value: " x " })).state, { liveQuery: "x", liveCat: "" });
-  assert.deepEqual((await screenEvent({ name: "liveClear" })).state, { liveQuery: "", liveCat: "" });
+  assert.deepEqual((await screenEvent({ name: "liveCat.tv-cine" })).state, { liveCat: "tv-cine", liveQuery: "", livePage: 0 });
+  assert.deepEqual((await screenEvent({ name: "liveSearch", value: " x " })).state, { liveQuery: "x", liveCat: "", livePage: 0 });
+  assert.deepEqual((await screenEvent({ name: "liveClear" })).state, { liveQuery: "", liveCat: "", livePage: 0 });
 });
 
 test("resolve tv:/radio: routes and falls back to a twin of the same name", async () => {
