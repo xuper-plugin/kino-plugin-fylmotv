@@ -12,12 +12,13 @@ const tmdb = { results: [{ id: 5, title: "Peli", poster_path: "/p.jpg", release_
 function mock({ failCatalog = false } = {}) {
   globalThis.kino = {
     secret: () => "k", log() {}, sleep: async () => {},
-    storage: { get: () => "tag", set() {} },
+    storage: { get: () => JSON.stringify({ tag: "tag", checkedAt: Date.now() }), set() {} },
+    tmdb: async () => tmdb,
     fetch: async (u) => {
       if (/index-v2/.test(u)) return { ok: true, json: () => ({ schema: 2, base: { id: 1, parts: [] } }) };
       return { ok: true, json: () => tmdb };
     },
-    catalog: { search: async () => { if (failCatalog) throw new Error("boom"); return { items: REC.map((d) => ({ id: d.ref, title: d.name, data: d })), total: 3 }; } },
+    catalog: { count: async () => 1, search: async () => { if (failCatalog) throw new Error("boom"); return { items: REC.map((d) => ({ id: d.ref, title: d.name, data: d })), total: 3 }; } },
   };
 }
 

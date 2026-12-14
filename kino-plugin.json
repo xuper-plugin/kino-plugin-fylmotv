@@ -1,7 +1,7 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "apiVersion": 35,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -27,14 +27,12 @@
   ],
   "catalogLarge": true,
   "hosts": [
-    "api.themoviedb.org",
     "image.tmdb.org",
     "opml.radiotime.com",
     "cdn-profiles.tunein.com",
     "boot.pluto.tv",
     "*.pluto.tv",
     "ip-tv.hatip.dev",
-    "fayatv.stravo.site",
     "torrentio.strem.fun",
     "torrentsdb.com",
     "cfd-v4-service-channel-stitcher-use1-1.prd.pluto.tv",
@@ -42,6 +40,7 @@
     "release-assets.githubusercontent.com",
     "objects.githubusercontent.com"
   ],
+  "fetchHosts": "any",
   "streamHosts": "any",
   "liveStreamHosts": "any",
   "section": {
@@ -77,9 +76,6 @@
       "menu",
       "settings"
     ]
-  },
-  "secrets": {
-    "tmdbKey": "kino-sealed:v1:f4_SABJtFJjdf9QsR69gND5YrX9GyNPGJD7JWVuGownX82gmsPP8ZKLZeuM5CejvVTFm2fXCr5K8OkZHcxhilaseOzTf7yGlQKnlfspneJNm5PFM5HlEZHE2KMA"
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",

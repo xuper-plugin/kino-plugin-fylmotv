@@ -16,7 +16,7 @@ const LIVE = [
   ["radio", "Radio", "musica", ["latina", "noticiasytalk", "pop", "rock", "musica"]],
 ];
 async function liveRow(kind, label, genre, slug) {
-  const { items } = await kino.catalog.search({ q: `kind${kind} cat${slug}`, limit: 20, order: "title" });
+  const { items } = await kino.catalog.search({ q: `kind${kind}z cat${slug}z`, limit: 20, order: "title" });
   const list = items.filter((i) => i.data).map((i) => liveItem(i.data));
   return { id: `${kind}-${slug}`, title: `${label}: ${items[0]?.data?.category || slug}`, genre, items: list };
 }
