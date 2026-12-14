@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fourkList, fourkDetail, resolve4K } from "../src/fourk/scraper.js";
+
+const fx = (n) => readFileSync(new URL(`./fixtures/4khdhub/${n}.html`, import.meta.url), "utf8");
+const page = (body) => ({ ok: true, status: 200, text: () => body, json: () => JSON.parse(body) });
+const HUB = "https://hubcloud.mov/drive/go3110374dzh0ih";
+
+function install({ routes = {}, call } = {}) {
+  const urls = [];
+  globalThis.kino = {
+    fetch: async (url) => {
+      urls.push(url);
+      for (const [k, v] of Object.entries(routes)) if (url.includes(k)) return v instanceof Error ? Promise.reject(v) : page(v);
+      return { ok: false, status: 404, text: () => "" };
+    },
+    plugins: { call: call || (async () => ({ streams: [] })) },
+  };
+  return urls;
+}
+const DOM = { "domains.json": JSON.stringify({ "4khdhub": "https://4khdhub.one" }) };
+
+test("portada: items con id, año, poster y kind", async () => {
+  install({ routes: { ...DOM, "4khdhub.one/": fx("home") } });
+  const it = await fourkList("");
+  assert.equal(it.length, 3);
+  assert.deepEqual(it[0], { id: "dark-series-8713", title: "Dark", year: 2017, poster: "https://catimages.org/images/2026/12/01/poster_7baa636a_labeled.jpg", url: "https://4khdhub.one/dark-series-8713/", kind: "s" });
+  assert.equal(it[1].kind, "m");
+});
+
+test("búsqueda: usa ?s= y devuelve año", async () => {
+  const urls = install({ routes: { ...DOM, "?s=dune": fx("search") } });
+  const it = await fourkList("dune");
+  assert.ok(urls.some((u) => u.endsWith("/?s=dune")));
+  assert.equal(it[0].title, "Dune");
+  assert.equal(it[0].year, 2021);
+  assert.equal(it[2].kind, "s");
+});
+
+test("red caída: fourkList lanza", async () => {
+  install({ routes: { "4khdhub.one/": new Error("net") } });
+  await assert.rejects(fourkList(""));
+});
+
+test("detalle película: una copia por calidad", async () => {
+  install({ routes: { "dune-movie-195": fx("movie") } });
+  const d = await fourkDetail("https://4khdhub.one/dune-movie-195/");
+  assert.equal(d.kind, "m");
+  assert.equal(d.title, "Dune (2021)");
+  assert.match(d.poster, /d5NXSklXo0qyIYkgV94XAgMIckC/);
+  assert.equal(d.items.length, 2);
+  assert.equal(d.items[0].label, "2160p · DV HDR · 71 GB");
+  assert.match(d.items[0].ref, /^4k:https:\/\/greenmotors\.club\/\?id=/);
+});
+
+test("detalle serie: un item por episodio (los packs se ignoran)", async () => {
+  install({ routes: { "dark-series-8713": fx("series") } });
+  const d = await fourkDetail("https://4khdhub.one/dark-series-8713/");
+  assert.equal(d.kind, "s");
+  assert.deepEqual(d.items.map((i) => i.label), ["T1 E10 · 2160p · SDR · 9.38 GB", "T1 E9 · 2160p · SDR · 9.09 GB"]);
+});
+
+test("resolve4K: pasarela greenmotors → hubcloud al resolver", async () => {
+  let args;
+  install({ routes: { "greenmotors.club": fx("gate") }, call: async (p, m, a) => { args = [p, m, a]; return { streams: [{ url: "https://cdn/x.mp4", kind: "mp4", referer: "https://r/" }] }; } });
+  const s = await resolve4K("4k:https://greenmotors.club/?id=abc");
+  assert.deepEqual(args, ["resolver", "resolve", { url: HUB, referer: null }]);
+  assert.deepEqual(s, { url: "https://cdn/x.mp4", mime: "video/mp4", headers: { Referer: "https://r/" } });
+});
+
+test("resolve4K: hubcloud directo no hace fetch", async () => {
+  let n = 0;
+  const urls = install({ call: async (p, m, a) => { n++; assert.equal(a.url, HUB); return { streams: [{ url: "u", kind: "hls" }] }; } });
+  assert.equal((await resolve4K("4k:" + HUB)).mime, "application/x-mpegURL");
+  assert.equal(n, 1);
+  assert.equal(urls.length, 0);
+});
+
+test("resolve4K: fallos → null", async () => {
+  install({ routes: { "greenmotors.club": new Error("net") } });
+  assert.equal(await resolve4K("4k:https://greenmotors.club/?id=abc"), null);
+  install({ call: async () => { throw new Error("provider_missing"); } });
+  assert.equal(await resolve4K("4k:" + HUB), null);
+  install({ call: async () => ({ streams: [] }) });
+  assert.equal(await resolve4K("4k:" + HUB), null);
+  assert.equal(await resolve4K(null), null);
+});
