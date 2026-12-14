@@ -748,7 +748,12 @@ function tvContent(state) {
     return [{ type: "Text", key: "tvNone", style: "p", color: "muted", text: q ? `Sin canales para \xAB${q}\xBB` : "Sin canales en esta categor\xEDa", textEn: q ? `No channels for \u201C${q}\u201D` : "No channels in this category" }];
   }
   const cat = TV_CATS.find((c) => c.id === state.tvCat);
-  return [{ type: "titleRail", key: "tvResults", title: state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "", titleEn: state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "", items: cache.items }];
+  const title = state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "";
+  const titleEn = state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "";
+  return [
+    { type: "Text", key: "tvResultsT", style: "h5", bold: true, text: title, textEn: titleEn },
+    { type: "titleGrid", key: "tvResults", columns: { compact: 3, medium: 5, expanded: 6 }, items: cache.items }
+  ];
 }
 
 // src/ui/section.js
@@ -2216,7 +2221,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.3.0",
+  version: "0.3.1",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -2318,7 +2323,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "c4b69605678c7e2195b20d9a90fcb2a588b396b5e09c57fbbb8450e60d2c4fb72dde2eb7e8e790847d47290b7f9c74ca7a424dc54baba3bcee763cd1fe17cc03"
+    value: "384bd89bc903b519bd166da8f95d2563b045624a80c2cac67d4a85731853add50e07017e847da9880ddb85a326339be664f5e92c477db24a537889e76dac4701"
   }
 };
 

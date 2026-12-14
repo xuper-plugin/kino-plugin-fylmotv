@@ -64,5 +64,10 @@ export function tvContent(state) {
     return [{ type: "Text", key: "tvNone", style: "p", color: "muted", text: q ? `Sin canales para «${q}»` : "Sin canales en esta categoría", textEn: q ? `No channels for “${q}”` : "No channels in this category" }];
   }
   const cat = TV_CATS.find((c) => c.id === state.tvCat);
-  return [{ type: "titleRail", key: "tvResults", title: state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "", titleEn: state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "", items: cache.items }];
+  const title = state.tvQuery ? `Resultados: ${state.tvQuery}` : cat ? cat.title : "";
+  const titleEn = state.tvQuery ? `Results: ${state.tvQuery}` : cat ? cat.title : "";
+  return [
+    { type: "Text", key: "tvResultsT", style: "h5", bold: true, text: title, textEn: titleEn },
+    { type: "titleGrid", key: "tvResults", columns: { compact: 3, medium: 5, expanded: 6 }, items: cache.items },
+  ];
 }
