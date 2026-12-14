@@ -1,7 +1,8 @@
 import { resolveRadio } from "./radio/tunein.js";
 import { resolvePluto } from "./tv/pluto.js";
 import { resolvePublicIptv } from "./tv/publicIptv.js";
-import { homeRows } from "./ui/home.js";
+import { homeRows, liveItem } from "./ui/home.js";
+import { ensureCatalog } from "./catalog/load.js";
 import { menuScreen, menuEvent } from "./ui/screen.js";
 import { resolveVod } from "./vod/resolve.js";
 import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes } from "./vod/tmdb.js";
@@ -20,7 +21,13 @@ export async function browse(ref, cursor) {
   const r = parseRef(ref);
   const section = r && r.kind === "browse" ? r.id : null;
   if (section === "movies" || section === "series") return await tmdbBrowse(section, cursor);
-  return { items: [], next: null }; // tv/radio: la UI los navega (Task 8)
+  const m = /^(tv|radio)(?::([a-z0-9]+))?$/.exec(section || "");
+  if (!m) return { items: [], next: null };
+  await ensureCatalog();
+  const offset = Number(cursor) || 0;
+  const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
+  const end = offset + items.length;
+  return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
 }
 export async function search(query) { return await tmdbSearch(query); }
 export async function details(ref) { return await tmdbDetails(ref); }

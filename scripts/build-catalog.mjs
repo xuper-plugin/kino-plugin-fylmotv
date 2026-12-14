@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 export const REL = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/";
 const PART = 5000;
+// Searchable tags: kino.catalog.search only matches title words, so kind/category ride in the title ("ESPN kindtv catdeportes").
+export const slug = (c) => String(c ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export async function buildCatalog(dbPath, outDir) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
@@ -34,7 +36,10 @@ export async function buildCatalog(dbPath, outDir) {
   const parts = [];
   for (let i = 0, n = 0; i < recs.length; i += PART, n++) {
     const slice = recs.slice(i, i + PART);
-    const doc = { v: 1, upsert: slice.map((d) => ({ id: d.ref, title: d.name, sort: -d.rank, data: d })), remove: [], summary: [] };
+    const doc = { v: 1, upsert: slice.map((d) => ({
+      id: d.ref, title: `${d.name} kind${d.kind}${d.category ? ` cat${slug(d.category)}` : ""}`, sort: d.rank,
+      data: { ref: d.ref, name: d.name, logo: d.logo, category: d.category, country: d.country, provider: d.provider },
+    })), remove: [], summary: [] };
     const body = gzipSync(JSON.stringify(doc));
     const name = `chunk-${n}.json.gz`;
     writeFileSync(`${outDir}/${name}`, body);

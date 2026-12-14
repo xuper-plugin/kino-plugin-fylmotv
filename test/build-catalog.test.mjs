@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { buildCatalog } from "../scripts/build-catalog.mjs";
+import { buildCatalog, slug } from "../scripts/build-catalog.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "fylmo-"));
 const dbPath = join(dir, "live.db");
@@ -25,12 +25,21 @@ test("buildCatalog", async () => {
   assert.equal(count, 3);
   const ix = JSON.parse(readFileSync(join(out, "index-v2.json"), "utf8"));
   assert.equal(ix.schema, 2);
-  const recs = ix.base.parts.flatMap((p) => JSON.parse(gunzipSync(readFileSync(join(out, p.name)))).upsert.map((u) => u.data));
+  const ups = ix.base.parts.flatMap((p) => JSON.parse(gunzipSync(readFileSync(join(out, p.name)))).upsert);
+  const recs = ups.map((u) => u.data);
+  assert.deepEqual(ups.map((u) => u.title), ["Dos kindtv catestilodevida", "Uno kindtv catestilodevida", "Rad kindradio catpop"]);
+  assert.deepEqual(ups.map((u) => u.sort), [1, 2, 4]);
+  assert.equal(recs[0].name, "Dos");
   assert.equal(recs.length, 3);
   const by = Object.fromEntries(recs.map((r) => [r.ref, r]));
   assert.equal(by["tv:t1"].logo, "http://x/1.png");
   assert.equal(by["tv:t2"].logo, null);
-  assert.equal(by["radio:r1"].kind, "radio");
+  assert.equal(by["radio:r1"].provider, "base");
   assert.equal(by["tv:t1"].category, by["tv:t2"].category);
   assert.deepEqual(recs.map((r) => r.ref), ["tv:t2", "tv:t1", "radio:r1"]); // by rank
+});
+test("slug normaliza acentos, espacios y símbolos", () => {
+  assert.equal(slug("TV en vivo"), "tvenvivo");
+  assert.equal(slug("Hip-Hop y R&B"), "hiphopyrb");
+  assert.equal(slug("Niños y Música"), "ninosymusica");
 });

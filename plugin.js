@@ -209,10 +209,7 @@ async function tmdbEpisodes(ref) {
 }
 
 // src/ui/home.js
-var MAX_CATS = 4;
 var MAX_ITEMS = 30;
-var PAGE = 100;
-var MAX_PAGES = 5;
 var safeId = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, "-").slice(0, 128);
 var vodItem = (kind) => (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.title, kind, poster: c.poster, year: c.year });
 var liveItem = (d) => ({ id: safeId(d.ref), ref: d.ref, title: d.name, kind: "live", poster: d.logo || void 0 });
@@ -220,26 +217,19 @@ async function vodRow(section2, kind, id, title, genre) {
   const { items } = await tmdbBrowse(section2);
   return { id, title, ref: `browse:${section2}`, genre, items: items.slice(0, MAX_ITEMS).map(vodItem(kind)) };
 }
+var LIVE = [
+  ["tv", "TV", "entretenimiento", ["tvenvivo", "deportes", "noticias", "cineyseries", "infantiles"]],
+  ["radio", "Radio", "musica", ["latina", "noticiasytalk", "pop", "rock", "musica"]]
+];
+async function liveRow(kind, label, genre, slug) {
+  const { items } = await kino.catalog.search({ q: `kind${kind} cat${slug}`, limit: 20, order: "title" });
+  const list = items.filter((i) => i.data).map((i) => liveItem(i.data));
+  return { id: `${kind}-${slug}`, title: `${label}: ${items[0]?.data?.category || slug}`, genre, items: list };
+}
 async function liveRows() {
   await ensureCatalog();
-  const by = { tv: /* @__PURE__ */ new Map(), radio: /* @__PURE__ */ new Map() };
-  for (let p = 0; p < MAX_PAGES; p++) {
-    const { items, total } = await kino.catalog.search({ limit: PAGE, offset: p * PAGE });
-    for (const it of items) {
-      const d = it.data;
-      if (!d || !by[d.kind] || !d.category) continue;
-      const m = by[d.kind], list = m.get(d.category) || m.set(d.category, []).get(d.category);
-      if (list.length < MAX_ITEMS) list.push(liveItem(d));
-    }
-    if ((p + 1) * PAGE >= total) break;
-  }
-  const rows = [];
-  for (const [kind, label, genre] of [["tv", "TV", "entretenimiento"], ["radio", "Radio", "musica"]]) {
-    for (const [cat, items] of [...by[kind]].sort((a, b) => b[1].length - a[1].length).slice(0, MAX_CATS)) {
-      rows.push({ id: `${kind}-${safeId(cat)}`, title: `${label}: ${cat}`, genre, items });
-    }
-  }
-  return rows;
+  const rs = await Promise.allSettled(LIVE.flatMap(([k, l, g, slugs]) => slugs.map((s) => liveRow(k, l, g, s))));
+  return rs.filter((r) => r.status === "fulfilled").map((r) => r.value);
 }
 async function homeRows() {
   const jobs = [
@@ -346,7 +336,13 @@ async function browse(ref, cursor) {
   const r = parseRef2(ref);
   const section2 = r && r.kind === "browse" ? r.id : null;
   if (section2 === "movies" || section2 === "series") return await tmdbBrowse(section2, cursor);
-  return { items: [], next: null };
+  const m = /^(tv|radio)(?::([a-z0-9]+))?$/.exec(section2 || "");
+  if (!m) return { items: [], next: null };
+  await ensureCatalog();
+  const offset = Number(cursor) || 0;
+  const { items, total } = await kino.catalog.search({ q: `kind${m[1]}${m[2] ? ` cat${m[2]}` : ""}`, limit: 100, offset, order: "title" });
+  const end = offset + items.length;
+  return { items: items.filter((i) => i.data).map((i) => liveItem(i.data)), next: items.length && end < total ? String(end) : null };
 }
 async function search(query) {
   return await tmdbSearch(query);
