@@ -1,3 +1,8 @@
+import { resolveRadio } from "./radio/tunein.js";
+import { resolvePluto } from "./tv/pluto.js";
+import { resolvePublicIptv } from "./tv/publicIptv.js";
+import { tmdbSearch, tmdbBrowse, tmdbDetails, tmdbEpisodes } from "./vod/tmdb.js";
+
 // Refs: tv:<id> | radio:<id> | m:<tmdbId> | s:<tmdbId> | e:<tmdbId>:<season>:<episode> | browse:<id>
 export function parseRef(ref) {
   const [kind, ...p] = String(ref || "").split(":");
@@ -8,11 +13,28 @@ export function parseRef(ref) {
 
 // Stubs: se implementan en tareas siguientes.
 export async function home() { return []; }
-export async function browse() { return { items: [], next: null }; }
-export async function search() { return []; }
-export async function details() { return null; }
-export async function episodes() { return []; }
-export async function resolve() { return null; }
+export async function browse(ref, cursor) {
+  const r = parseRef(ref);
+  const section = r && r.kind === "browse" ? r.id : null;
+  if (section === "movies" || section === "series") return await tmdbBrowse(section, cursor);
+  return { items: [], next: null }; // tv/radio: la UI los navega (Task 8)
+}
+export async function search(query) { return await tmdbSearch(query); }
+export async function details(ref) { return await tmdbDetails(ref); }
+export async function episodes(ref) { return await tmdbEpisodes(ref); }
+export async function resolve(ref) {
+  const r = parseRef(ref);
+  if (!r) return null;
+  if (r.kind === "radio") return await resolveRadio(r.id);
+  if (r.kind === "tv") {
+    // shortcut: sin lookup de catálogo por id; los resolvers derivan del propio id.
+    const provider = r.id.split(":")[0];
+    if (provider === "pluto") return await resolvePluto(r.id, {});
+    if (provider === "public8934") return await resolvePublicIptv(r.id, {});
+    return null;
+  }
+  return null; // TODO Task 7: resolveVod (kinds m / e)
+}
 export async function screen() { return null; }
 export async function screenEvent() { return null; }
 
