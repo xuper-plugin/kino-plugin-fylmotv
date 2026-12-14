@@ -17,7 +17,8 @@ export const kinds = ["movie", "episode"];
 
 const decode = (s) => String(s).replace(/&amp;/g, "&").replace(/&#039;/g, "'").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 const norm = (s) => decode(s).normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
-const b64 = (s) => Buffer.from(String(s).trim(), "base64").toString("utf8");
+// No Buffer in Kino's QuickJS: atob + TextDecoder (both provided) decode base64 to UTF-8.
+const b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(String(s).trim()), (c) => c.charCodeAt(0)));
 const rot13 = (s) => s.replace(/[a-z]/gi, (c) => { const b = c <= "Z" ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - b + 13) % 26) + b); });
 
 async function getText(url) {

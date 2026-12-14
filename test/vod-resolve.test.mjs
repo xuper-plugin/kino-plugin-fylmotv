@@ -118,6 +118,7 @@ test("agregador: early-stop no espera a las rápidas restantes", async () => {
 });
 
 test("agregador: deadline global corta fuentes colgadas y devuelve lo juntado", async () => {
+  globalThis.kino = { ...globalThis.kino, sleep }; // Kino's own timer: the deadline watchdog runs on kino.sleep
   const srcs = [fake("a", () => ({ url: "https://a/x.m3u8" })), fake("hang", () => sleep(5000))];
   const t = Date.now();
   const r = await resolveVod("m:1", srcs, { deadlineMs: 100, earlyStop: 3 });

@@ -1576,7 +1576,7 @@ var name11 = "4KHDHub";
 var kinds11 = ["movie", "episode"];
 var decode = (s) => String(s).replace(/&amp;/g, "&").replace(/&#039;/g, "'").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 var norm2 = (s) => decode(s).normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
-var b64 = (s) => Buffer.from(String(s).trim(), "base64").toString("utf8");
+var b64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(String(s).trim()), (c) => c.charCodeAt(0)));
 var rot13 = (s) => s.replace(/[a-z]/gi, (c) => {
   const b = c <= "Z" ? 65 : 97;
   return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b);
@@ -1863,7 +1863,7 @@ async function resolve13(p) {
 var kino_plugin_default = {
   id: "fylmotv",
   name: "FYLMOTV",
-  version: "0.2.0",
+  version: "0.2.1",
   apiVersion: 35,
   entry: "plugin.js",
   icon: "icon.png",
@@ -1959,7 +1959,7 @@ var kino_plugin_default = {
   },
   signature: {
     authorKey: "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    value: "e236f9c9d90a48d512caba34259321b99c53a01e99ecf36e63036a2bd6c80cda04259b9afac476894260f1a0910d2138b8175b60ddccdc211384899615abdf09"
+    value: "3c20233495c583042d9ccd93dd1277d707b26f243624fbe98df1cc38024a5cd98c274f5e60df11b8860b1a214e736d7402b07759657b8ce37fb82985c0532300"
   }
 };
 
@@ -3425,11 +3425,16 @@ function collectFast(list12, parsed, { concurrency, deadlineMs, earlyStop }) {
     const finish = () => {
       if (!finished) {
         finished = true;
-        clearTimeout(timer);
         done(got);
       }
     };
-    const timer = setTimeout(finish, deadlineMs);
+    const end = Date.now() + deadlineMs;
+    if (typeof kino !== "undefined" && typeof kino.sleep === "function") {
+      (async () => {
+        while (!finished && Date.now() < end) await kino.sleep(Math.min(250, end - Date.now()));
+        finish();
+      })().catch(finish);
+    }
     const pump = () => {
       if (finished) return;
       if (got.length >= earlyStop || next >= list12.length && active === 0) return finish();

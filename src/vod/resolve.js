@@ -43,12 +43,16 @@ async function run(src, parsed) {
 }
 
 // Fast sources in parallel (pool of `concurrency`), stops at `earlyStop` streams, all done, or deadline.
+// QuickJS (Kino) has no setTimeout: the deadline is a kino.sleep watchdog in short steps.
 function collectFast(list, parsed, { concurrency, deadlineMs, earlyStop }) {
   return new Promise((done) => {
     const got = [];
     let next = 0, active = 0, finished = false;
-    const finish = () => { if (!finished) { finished = true; clearTimeout(timer); done(got); } };
-    const timer = setTimeout(finish, deadlineMs);
+    const finish = () => { if (!finished) { finished = true; done(got); } };
+    const end = Date.now() + deadlineMs;
+    if (typeof kino !== "undefined" && typeof kino.sleep === "function") {
+      (async () => { while (!finished && Date.now() < end) await kino.sleep(Math.min(250, end - Date.now())); finish(); })().catch(finish);
+    }
     const pump = () => {
       if (finished) return;
       if (got.length >= earlyStop || (next >= list.length && active === 0)) return finish();
