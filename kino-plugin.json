@@ -1,7 +1,7 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "1.2.10",
+  "version": "1.2.11",
   "telemetry": true,
   "apiVersion": 35,
   "entry": "plugin.js",
@@ -112,7 +112,8 @@
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
   "bundles": [
-    "xuper-plugin/kino-plugin-kino-resolver"
+    "xuper-plugin/kino-plugin-kino-resolver",
+    "kinotvapp/kino-plugin-imdb-api"
   ],
   "consumes": {
     "resolver": {
@@ -133,6 +134,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "94198b6220961ad3552ac6c5545836b18bc3a117e4a163668a48a71d4e4788f646fc79a2b01e8843b42f68356e35d8155897bdb2a4bbfc2d0fbea21ac583f700"
+    "value": "89c053f35fa3eb01affff5d4b6779027ea14dc4354ca3e518bdc87806a3daf587dcd10dd9bfe92a1d9ab2abb32d24e81bc95f206109a8a920cc7b91e017f340d"
   }
 }
