@@ -172,7 +172,8 @@ export async function resolve4K(ref) {
     if (s.referer) headers.Referer = s.referer;
     if (Array.isArray(s.headers)) { for (const h of s.headers) if (h && h.name) headers[h.name] = String(h.value); }
     else if (s.headers && typeof s.headers === "object") Object.assign(headers, s.headers);
-    return { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers };
+    const subtitles = (Array.isArray(out.subtitles) ? out.subtitles : []).filter((x) => x && x.lang && x.url);
+    return { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, ...(subtitles.length ? { subtitles } : {}) };
   } catch {
     return null;
   }

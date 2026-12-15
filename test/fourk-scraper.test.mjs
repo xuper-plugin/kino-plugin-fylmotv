@@ -129,6 +129,14 @@ test("resolve4K: proxy sin cuota (403) y solo Google → downloadOnly, sin pasar
   assert.equal(n, 0);
 });
 
+test("resolve4K: los subtítulos del resolver llegan al stream; sin pistas no hay campo", async () => {
+  const subs = [{ lang: "es", url: "https://s/es.vtt", format: "vtt" }, { lang: "", url: "x" }, { lang: "en" }];
+  install({ call: async () => ({ streams: [{ url: "https://cdn/x.mp4", kind: "mp4" }], subtitles: subs }) });
+  assert.deepEqual((await resolve4K("4k:" + HUB)).subtitles, [subs[0]]);
+  install({ call: async () => ({ streams: [{ url: "https://cdn/x.mp4", kind: "mp4" }], subtitles: [] }) });
+  assert.equal("subtitles" in (await resolve4K("4k:" + HUB)), false);
+});
+
 test("resolve4K: página ilegible → el resolver (que trae Google: downloadOnly)", async () => {
   let n = 0;
   install({ call: async (p, m, a) => { n++; assert.equal(a.url, HUB); return { streams: [{ url: "u", kind: "hls" }] }; } });
