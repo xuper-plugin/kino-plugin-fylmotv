@@ -37,6 +37,31 @@ test("colecciones: sin cargar no hay fila; cargadas van justo despues de Radio, 
   clearLive(); clearColecciones();
 });
 
+test("TV en vivo, Radio y las colecciones solo en Inicio: una categoría no las repite", async () => {
+  clearLive(); clearColecciones();
+  await ensureLivePreview(); await ensureColecciones();
+  const home = homeRows(data, "all").map((n) => n.key);
+  assert.ok(["rail-live_tv", "rail-live_radio", "colecciones"].every((k) => home.includes(k)));
+  const cat = homeRows(data, "all", { live: false }).map((n) => n.key);
+  assert.ok(!["rail-live_tv", "rail-live_radio", "colecciones"].some((k) => cat.includes(k)), "ni canales ni colecciones: " + cat.join(","));
+  const { sectionTree } = await import("../src/ui/section.js");
+  const keysOf = (n) => (n && typeof n === "object" ? [n.key, ...Object.values(n).flatMap((v) => (Array.isArray(v) ? v.flatMap(keysOf) : v && typeof v === "object" ? keysOf(v) : []))] : []);
+  const catTree = keysOf(sectionTree({ device: "phone", state: {} }, { ...data, rows: [...data.rows, { id: "sec.1.m", title: "Pelis", items: data.rows[0].items }] }, "cat.1"));
+  assert.ok(!catTree.includes("rail-live_tv") && !catTree.includes("colecciones"));
+  clearLive(); clearColecciones();
+});
+
+test("canales: «Ver más» es la última tarjeta del bloque (no un botón en su encabezado)", async () => {
+  clearLive(); await ensureLivePreview();
+  const tv = homeRows(data, "all").find((n) => n.key === "rail-live_tv");
+  const row = tv.children.find((c) => c.key === "rail-live_tv-row");
+  const last = row.children[row.children.length - 1];
+  assert.equal(last.key, "rail-live_tv-more");
+  assert.equal(last.onTap, "nav.tv");
+  assert.ok(!flat(tv).some((n) => n.type === "TextButton"));
+  clearLive();
+});
+
 test("colecciones: col.<id> pone section col y la vista tiene el titleGrid con los items", async () => {
   clearColecciones();
   const out = await screenEvent({ name: "col.bond", state: {} });

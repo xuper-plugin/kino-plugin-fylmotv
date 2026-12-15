@@ -20,11 +20,18 @@ export function channelCard(ch, { w } = {}) {
 /** The channels in a grid of `cols` columns (3 phone, 6 TV). */
 export const channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items.map((c) => channelCard(c)) });
 
-/** A home block: heading (with "Ver todos" → the event `more`, when given) and a sideways scroll of fixed-width channel cards. */
+/**
+ * A home block: heading and a sideways scroll of fixed-width channel cards, ending in a "Ver más" card (the event `more`, when
+ * given): at the end of the row, not in its heading, so a remote reaches it with the right arrow, one press less.
+ */
 export const channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [
-  { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
-    { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin(title, titleEn) },
-    ...(more ? [{ type: "TextButton", key: key + "-more", ...twin("Ver todos", "See all", "labelText"), onPressed: more }] : []),
+  { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin(title, titleEn) },
+  { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+    ...items.map((c) => channelCard(c, { w: 120 })),
+    ...(more ? [{ type: "Column", key: key + "-more", w: 120, h: 120, radius: "medium", background: "surfaceVariant", mainAxisAlignment: "center",
+      crossAxisAlignment: "center", gap: 8, onTap: more, children: [
+        { type: "Icon", key: key + "-moreI", name: "arrow_forward", color: "primary" },
+        { type: "Text", key: key + "-moreT", style: "label", bold: true, textAlign: "center", ...twin("Ver más", "See more") },
+      ] }] : []),
   ] },
-  { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: items.map((c) => channelCard(c, { w: 120 })) },
 ] });

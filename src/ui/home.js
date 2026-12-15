@@ -92,7 +92,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
   const slides = data ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = [...importingRows(state), ...(data ? homeRows(data, kind)
+  const rows = [...importingRows(state), ...(data ? homeRows(data, kind, { live: section === "home" })
     : failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }]
       : [railSkeleton(1), railSkeleton(2)])];

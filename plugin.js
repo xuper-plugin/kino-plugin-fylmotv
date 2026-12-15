@@ -1531,11 +1531,26 @@ function channelCard(ch, { w } = {}) {
 }
 var channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items.map((c) => channelCard(c)) });
 var channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [
-  { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
-    { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin3(title, titleEn) },
-    ...more ? [{ type: "TextButton", key: key + "-more", ...twin3("Ver todos", "See all", "labelText"), onPressed: more }] : []
-  ] },
-  { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: items.map((c) => channelCard(c, { w: 120 })) }
+  { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin3(title, titleEn) },
+  { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+    ...items.map((c) => channelCard(c, { w: 120 })),
+    ...more ? [{
+      type: "Column",
+      key: key + "-more",
+      w: 120,
+      h: 120,
+      radius: "medium",
+      background: "surfaceVariant",
+      mainAxisAlignment: "center",
+      crossAxisAlignment: "center",
+      gap: 8,
+      onTap: more,
+      children: [
+        { type: "Icon", key: key + "-moreI", name: "arrow_forward", color: "primary" },
+        { type: "Text", key: key + "-moreT", style: "label", bold: true, textAlign: "center", ...twin3("Ver m\xE1s", "See more") }
+      ]
+    }] : []
+  ] }
 ] });
 
 // src/live/live.js
@@ -1626,27 +1641,34 @@ function top10(data, kind) {
   return items.length >= TOP_N ? items.slice(0, TOP_N) : [];
 }
 var moodTiles = () => MOODS.map(([code, label2, labelEn]) => ({ label: label2, labelEn, code }));
-var railItems = (items, wide = false) => {
-  const all = wide && items.every((i) => i.backdrop);
-  return items.map((i) => all || !i.backdrop ? i : (({ backdrop, ...rest }) => rest)(i));
-};
+var railItems = (items, wide = false) => items;
 function railNode(row, { wide = false, focus } = {}) {
   const items = railItems(row.items, wide);
   const key = "rail-" + slug2(row.id);
   const titleEn = row.titleEn || row.title;
   if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...row.ref ? { ref: row.ref } : {}, items };
+  const more = row.ref ? [{
+    type: "Column",
+    key: key + "-more",
+    w: wide ? 240 : 120,
+    h: wide ? 160 : 200,
+    radius: "medium",
+    background: "surfaceVariant",
+    mainAxisAlignment: "center",
+    crossAxisAlignment: "center",
+    gap: 8,
+    onTap: { go: { browse: { ref: row.ref, title: row.title, titleEn } } },
+    children: [
+      { type: "Icon", key: key + "-moreI", name: "arrow_forward", color: "primary" },
+      { type: "Text", key: key + "-moreT", style: "label", bold: true, textAlign: "center", ...twin4("Ver m\xE1s", "See more") }
+    ]
+  }] : [];
   return { type: "Column", key, gap: 8, children: [
-    { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
-      { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin4(row.title, titleEn) },
-      ...row.ref ? [{ type: "TextButton", key: key + "-more", ...twin4("Ver todo", "See all", "labelText"), onPressed: { go: { browse: { ref: row.ref, title: row.title, titleEn } } } }] : []
-    ] },
-    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: items.map((it, i) => ({
-      type: "titleCard",
-      key: `${key}-${it.id}`,
-      item: it,
-      size: wide ? "large" : "medium",
-      focusData: focus(row.items[i])
-    })) }
+    { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin4(row.title, titleEn) },
+    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+      ...items.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
+      ...more
+    ] }
   ] };
 }
 var titleGo2 = (c) => ({ ref: c.ref, kind: c.kind, id: c.id, title: c.title });
@@ -1684,14 +1706,14 @@ function moodsNode({ row = false } = {}) {
     row ? { type: "SingleChildScrollView", key: "moodsRow", direction: "horizontal", gap: 8, children: moodTiles().map(tile) } : { type: "GridView", key: "moodsGrid", columns: 2, gap: 8, children: moodTiles().map(tile) }
   ] };
 }
-function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false } = {}) {
+function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false, live = true } = {}) {
   const rows = data && Array.isArray(data.rows) ? data.rows : [];
   const by = (id) => rows.find((r) => r.id === id);
   const out = [];
   const seen = by("seen");
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
-  const pv = readLivePreview();
+  const pv = live ? readLivePreview() : null;
   const liveRow = (id, es, en, list2, more) => {
     const items = liveCards(list2);
     if (items.length) out.push(channelRail("rail-" + slug2(id), es, en, items, more));
@@ -1699,7 +1721,7 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false 
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
   if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio, "nav.radio");
-  const cols = (readColecciones() || []).filter((c) => c.poster);
+  const cols = live ? (readColecciones() || []).filter((c) => c.poster) : [];
   if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));
@@ -1791,7 +1813,7 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   const slides = data ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = [...importingRows(state), ...data ? homeRows(data, kind) : failed ? [{
+  const rows = [...importingRows(state), ...data ? homeRows(data, kind, { live: section2 === "home" }) : failed ? [{
     type: "MaterialBanner",
     key: "loadFailed",
     role: "error",
@@ -3196,7 +3218,7 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
     if (!firstLogo && f.logo) firstLogo = f.logo;
     return f;
   };
-  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, ...fd ? { focus } : {} });
+  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, live: section2 === "home", ...fd ? { focus } : {} });
   const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card } : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" \xB7 "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" \xB7 "), backdrop: slides[0].backdrop, slide: slides[0] } : null;
   const slot = (name) => fd ? { focusSlot: name } : {};
   const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";

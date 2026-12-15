@@ -36,11 +36,12 @@ export function top10(data, kind) {
 /** The mood tiles, each opening the browse of a genre code. */
 export const moodTiles = () => MOODS.map(([code, label, labelEn]) => ({ label, labelEn, code }));
 
-/** A row's cards for Kino's rail: with a backdrop all of them (wide cards) or none (posters), as Kino draws a rail in one shape. */
-export const railItems = (items, wide = false) => {
-  const all = wide && items.every((i) => i.backdrop);
-  return items.map((i) => (all || !i.backdrop ? i : (({ backdrop, ...rest }) => rest)(i)));
-};
+/**
+ * A row's cards for Kino's rail, each with its backdrop: the person picks the shape in Ajustes › Inicio (cards: landscape, the
+ * backdrop; posters: portrait, the poster), so a card without a backdrop would crop its poster into a landscape frame.
+ */
+// eslint-disable-next-line no-unused-vars
+export const railItems = (items, wide = false) => items;
 
 /**
  * A row from a data row (`{ id, title, titleEn, ref, items }`); the history row is wide cards. A titleRail's items are not nodes:
@@ -53,13 +54,19 @@ export function railNode(row, { wide = false, focus } = {}) {
   const key = "rail-" + slug(row.id);
   const titleEn = row.titleEn || row.title;
   if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...(row.ref ? { ref: row.ref } : {}), items };
+  // «Ver más» es la última tarjeta de la fila, no un botón en su encabezado: desde la última tarjeta se llega con la flecha
+  // derecha, sin subir (un paso menos con el control). Ancha en una fila de tarjetas anchas.
+  const more = row.ref ? [{ type: "Column", key: key + "-more", w: wide ? 240 : 120, h: wide ? 160 : 200, radius: "medium", background: "surfaceVariant",
+    mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 8, onTap: { go: { browse: { ref: row.ref, title: row.title, titleEn } } }, children: [
+      { type: "Icon", key: key + "-moreI", name: "arrow_forward", color: "primary" },
+      { type: "Text", key: key + "-moreT", style: "label", bold: true, textAlign: "center", ...twin("Ver más", "See more") },
+    ] }] : [];
   return { type: "Column", key, gap: 8, children: [
-    { type: "Row", key: key + "-head", gap: 8, crossAxisAlignment: "center", children: [
-      { type: "Text", key: key + "-title", style: "h5", bold: true, flex: 1, ...twin(row.title, titleEn) },
-      ...(row.ref ? [{ type: "TextButton", key: key + "-more", ...twin("Ver todo", "See all", "labelText"), onPressed: { go: { browse: { ref: row.ref, title: row.title, titleEn } } } }] : []),
+    { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin(row.title, titleEn) },
+    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
+      ...items.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
+      ...more,
     ] },
-    { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: items.map((it, i) => ({
-      type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })) },
   ] };
 }
 
@@ -109,7 +116,7 @@ export function moodsNode({ row = false } = {}) {
  * The rows of the home, in order: Seguir viendo (if any) · Top 10 · Nuevos capítulos · ¿Qué te provoca? · Estrenos · the rest
  * (recent, categories). `data.noMoods` (a category section) leaves the mood tiles out; rows named `sec.*` belong to the sections. `data.rows` are the rows the catalog gave; a missing one is just left out.
  */
-export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false } = {}) {
+export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false, live = true } = {}) {
   const rows = data && Array.isArray(data.rows) ? data.rows : [];
   const by = (id) => rows.find((r) => r.id === id);
   const out = [];
@@ -117,12 +124,12 @@ export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen =
   // the hero already shows the history: its row would repeat it
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
-  const pv = readLivePreview();
+  const pv = live ? readLivePreview() : null; // TV en vivo y Radio: solo en Inicio, no en las categorías (`live` = es Inicio)
   const liveRow = (id, es, en, list, more) => { const items = liveCards(list); if (items.length) out.push(channelRail("rail-" + slug(id), es, en, items, more)); };
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...(topH ? { h: topH } : {}), focus }));
   if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio, "nav.radio");
-  const cols = (readColecciones() || []).filter((c) => c.poster);
+  const cols = live ? (readColecciones() || []).filter((c) => c.poster) : []; // las colecciones también: solo en Inicio
   if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));

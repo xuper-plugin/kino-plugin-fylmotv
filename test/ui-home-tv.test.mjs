@@ -72,7 +72,7 @@ test("focusDetails on: every card carries focusData with its backdrop, title, li
   }
   const movie = cards(tree).find((i) => i.id === "m51");
   assert.equal(movie.focusData.ref, "m:51");
-  assert.ok(!("backdrop" in movie), "a poster rail keeps posters; the backdrop is in focusData");
+  assert.ok("backdrop" in movie, "the card keeps its backdrop (a landscape card never crops the poster); it is in focusData too");
   const tops = all.filter((n) => n.key && n.key.startsWith("top-"));
   assert.equal(tops.length, 10);
   assert.ok(tops.every((n) => n.focusData && n.focusData.title && n.focusData.ref));
@@ -280,7 +280,10 @@ test("with focusDetails no row that drives the slots is a titleRail (its items a
   }
   const keys = on.map((n) => n.key).filter(Boolean);
   assert.equal(new Set(keys).size, keys.length, "unique keys");
-  assert.ok(on.some((n) => n.key && n.key.endsWith("-more") && n.onPressed.go.browse.ref), "Ver todo kept");
+  // «Ver más»: the LAST card of its row's sideways scroll (one press less on a remote), never a button in the row's heading
+  const scrolls = on.filter((n) => n.type === "SingleChildScrollView" && n.key && n.key.endsWith("-row"));
+  assert.ok(scrolls.some((r) => { const last = r.children[r.children.length - 1]; return last.key.endsWith("-more") && (last.onTap.go ? last.onTap.go.browse.ref : last.onTap); }), "Ver más at the end of a row");
+  assert.ok(!on.some((n) => n.type === "TextButton" && n.key && n.key.endsWith("-more")), "no Ver todo button in a heading");
   const off = nodes(tvHomeView(ctx(null), full()));
   assert.ok(off.filter((n) => n.type === "titleRail").length >= 5 && !off.some((n) => n.type === "titleCard"));
 });
