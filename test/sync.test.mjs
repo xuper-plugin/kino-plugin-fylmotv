@@ -52,7 +52,8 @@ function published() {
 let dir;
 function kinoFor(rel, storageFile = join(dir, `storage-${randomBytes(4).toString("hex")}.json`), catalog) {
   const { kino } = createKino(manifest, { fetchImpl: rel.fetchImpl, storageFile });
-  globalThis.kino = catalog ? { ...kino, catalog } : kino;
+  // v1 path: no importFile (native.test.mjs covers it)
+  globalThis.kino = { ...kino, catalog: catalog || { ...kino.catalog, importFile: undefined } };
   return globalThis.kino;
 }
 

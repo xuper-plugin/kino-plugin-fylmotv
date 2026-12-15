@@ -51,7 +51,8 @@ async function setup({ answers = {}, resolver = true, config = {}, lang, titles 
     if (a instanceof Error) throw a;
     return a || { streams: [{ url: "https://cdn.test/" + arg.url.split("/").pop() + ".m3u8", kind: "hls" }] };
   } };
-  globalThis.kino = resolver ? { ...kino, plugins } : kino;
+  const v1 = { ...kino, catalog: { ...kino.catalog, importFile: undefined } }; // v1 path (native.test.mjs covers importFile)
+  globalThis.kino = resolver ? { ...v1, plugins } : v1;
   for (let n = 0; n < 500; n++) if ((await step({ key })).done) break;
   rel.reset();
   return { rel, calls };
