@@ -362,9 +362,10 @@ function ranked(list) {
   let hs = {};
   try { hs = hostScores(); } catch { /* no index: the old order */ }
   const host = (sv) => (typeof hs[sv[5]] === "number" ? hs[sv[5]] : 0.5);
+  const rank = (sv) => { const i = "LES".indexOf(sv[1]); return i < 0 ? 3 : i; }; // Subtitulado (often burned-in subs) after Latino and Castellano
   return list
     .map((sv, at) => ({ sv, at }))
-    .sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at)
+    .sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || rank(a.sv) - rank(b.sv) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at)
     .map((x) => x.sv);
 }
 
@@ -426,7 +427,8 @@ async function tryCopy(sv) {
       return { stream: { source: "plugin", handle: saveDescriptor({ ...b, headers }), size: b.size, mime: b.mime } };
     } catch { return { state: "failed" }; }
   }
-  return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600 } };
+  const subtitles = (Array.isArray(res.subtitles) ? res.subtitles : []).filter((x) => x && x.lang && x.url);
+  return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600, ...(subtitles.length ? { subtitles } : {}) } };
 }
 
 /** ZappTV servers with several qualities: one more copy per lower quality, the URL's last `/<n>p/` folder swapped. */

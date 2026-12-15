@@ -4317,7 +4317,11 @@ function ranked(list2) {
   } catch {
   }
   const host = (sv) => typeof hs[sv[5]] === "number" ? hs[sv[5]] : 0.5;
-  return list2.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
+  const rank = (sv) => {
+    const i = "LES".indexOf(sv[1]);
+    return i < 0 ? 3 : i;
+  };
+  return list2.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || rank(a.sv) - rank(b.sv) || speed(b.sv) - speed(a.sv) || host(b.sv) - host(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
 }
 async function serversOf(id, kind, key) {
   const m = await titleOf2(id, kind);
@@ -4376,7 +4380,8 @@ async function tryCopy(sv) {
       return { state: "failed" };
     }
   }
-  return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600 } };
+  const subtitles = (Array.isArray(res2.subtitles) ? res2.subtitles : []).filter((x) => x && x.lang && x.url);
+  return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600, ...subtitles.length ? { subtitles } : {} } };
 }
 function withQualities(list2) {
   const out = [...list2];
