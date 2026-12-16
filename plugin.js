@@ -4107,6 +4107,7 @@ var T3 = {
     recentTv: "Series agregadas a FYLMOTV",
     episode: "Episodio",
     noStreams: "Este t\xEDtulo no tiene una copia que cargue ahora.",
+    copyGone: "Esta copia fue borrada del servidor. Elige otra.",
     needResolver: "Para reproducir, abre FYLMOTV desde el men\xFA e instala el motor de reproducci\xF3n que te pedir\xE1.",
     notFound: "No encontramos ese t\xEDtulo.",
     notYet: "Este t\xEDtulo todav\xEDa se est\xE1 importando. Prueba en un momento.",
@@ -4127,6 +4128,7 @@ var T3 = {
     recentTv: "Series added to FYLMOTV",
     episode: "Episode",
     noStreams: "This title has no copy that loads right now.",
+    copyGone: "This copy was deleted from its server. Pick another one.",
     needResolver: "To play, open FYLMOTV from the menu and install the playback engine it asks for.",
     notFound: "We could not find that title.",
     notYet: "This title is still being imported. Try again in a moment.",
@@ -4484,7 +4486,7 @@ function withQualities(list2) {
 async function play(sv) {
   const r = await tryCopy(sv);
   if (r.stream) return r.stream;
-  throw kino.error("unavailable", "copy " + r.state);
+  throw kino.error(r.state === "dead" ? "not_found" : "unavailable", "copy " + r.state);
 }
 function parsePlay(ref) {
   let m = /^m:([^:]+)$/.exec(ref);
@@ -4578,6 +4580,7 @@ async function resolve(ref) {
       return stream;
     } catch (e) {
       if (missing(e)) throw e;
+      if (e && e.code === "not_found") throw kino.error("not_found", "copy dead", { userMessage: t("copyGone") });
       throw kino.error("unavailable", "copy failed", { userMessage: t("noStreams") });
     }
   }
