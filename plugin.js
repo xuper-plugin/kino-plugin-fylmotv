@@ -2351,11 +2351,11 @@ function paywallView(ctx) {
     { type: "Text", key: "pwScan", style: "caption", color: "muted", textAlign: "center", text: w.scan },
     { type: "Row", key: "pwQrs", mainAxisAlignment: "center", gap: 24, children: [
       { type: "Column", key: "pwQrK", crossAxisAlignment: "center", gap: 4, children: [
-        { type: "QrImage", key: "pwQr", value: KOFI, size: 140 },
+        { type: "QrImage", key: "pwQr", value: KOFI, size: "medium" },
         { type: "Text", key: "pwUrl", style: "caption", color: "muted", text: "Ko-fi" }
       ] },
       { type: "Column", key: "pwQrC", crossAxisAlignment: "center", gap: 4, children: [
-        { type: "QrImage", key: "pwQr2", value: CAFECITO, size: 140 },
+        { type: "QrImage", key: "pwQr2", value: CAFECITO, size: "medium" },
         { type: "Text", key: "pwUrl2", style: "caption", color: "muted", text: "Cafecito" }
       ] }
     ] }
@@ -3920,6 +3920,12 @@ function readHome2() {
   if (d && Array.isArray(d.rows) && Array.isArray(d.fresh)) memo = d;
   return memo;
 }
+function preItem(ref) {
+  const d = /^[ms]:[^:]+$/.test(String(ref || "")) ? readHome2() : null;
+  if (!d) return null;
+  for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
+  return d.fresh.find((c) => c && c.ref === ref) || null;
+}
 function homeStale() {
   const d = readHome2();
   if (d) {
@@ -4063,8 +4069,10 @@ var asNum = (v) => Number.isFinite(Number(v)) ? Number(v) : void 0;
 async function lookup(ref) {
   const r = /^([ms]):([^:]+)$/.exec(String(ref || ""));
   if (!r) return null;
-  const [m] = await titles([r[2]]);
-  if (!m || m.k !== r[1]) return null;
+  const [c] = await titles([r[2]]);
+  const p = c && c.k === r[1] ? null : preItem(ref);
+  if (!(c && c.k === r[1]) && !p) return null;
+  const m = p ? { im: p.ids && p.ids.imdb, tm: p.ids && p.ids.tmdb, t: p.title } : c;
   let id = /^tt\d{5,10}$/.test(String(m.im || "")) ? m.im : null;
   if (!id) {
     const tmdb = asNum(m.tm);
@@ -4324,7 +4332,11 @@ async function details(ref) {
   const r = parseRef(ref);
   if (!r) return null;
   const m = await titleOf2(r.id, r.kind === "s" ? "s" : "m");
-  if (!m) throw notIn("not in catalog: " + ref);
+  if (!m) {
+    const c = preItem(ref);
+    if (!c) throw notIn("not in catalog: " + ref);
+    return { title: c.title, ...c.poster ? { poster: c.poster } : {}, ...c.backdrop ? { backdrop: c.backdrop } : {}, ...c.year ? { year: c.year } : {}, ...c.ids ? { ids: c.ids } : {} };
+  }
   return { ...info(m), ...m.o && m.o !== m.t ? { originalTitle: m.o } : {} };
 }
 async function keysOf2(m) {

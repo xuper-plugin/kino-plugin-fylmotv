@@ -1,13 +1,16 @@
 // The title's trailer, from API KIMDb (door "imdb"). Any failure is null: Kino then shows no trailer button.
 import { titles } from "./data/rows.js";
+import { preItem } from "./data/home.js";
 
 const asNum = (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 
 async function lookup(ref) {
   const r = /^([ms]):([^:]+)$/.exec(String(ref || ""));
   if (!r) return null;
-  const [m] = await titles([r[2]]);
-  if (!m || m.k !== r[1]) return null;
+  const [c] = await titles([r[2]]);
+  const p = c && c.k === r[1] ? null : preItem(ref); // not in the catalog (yet): famili's Home card
+  if (!(c && c.k === r[1]) && !p) return null;
+  const m = p ? { im: p.ids && p.ids.imdb, tm: p.ids && p.ids.tmdb, t: p.title } : c;
   let id = /^tt\d{5,10}$/.test(String(m.im || "")) ? m.im : null;
   if (!id) {
     const tmdb = asNum(m.tm);

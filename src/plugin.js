@@ -36,7 +36,7 @@ import { resolvePublicIptv } from "./live/publicIptv.js";
 import { resolveRadio } from "./live/tunein.js";
 import { resolveDirect } from "./live/direct.js";
 import { menuView, fromOf } from "./ui/menu.js";
-import { readHome, loadHome, homeStale, fetchPreHome } from "./data/home.js";
+import { readHome, loadHome, homeStale, fetchPreHome, preItem } from "./data/home.js";
 import { isEs, MIN_GENRE, stored, hiddenSet, noteFailed, forgetFailed, bucketOf, recentBucket, unique, getAll, titles, yearOf, idsOf, genresOf, card, cards, HOME_ROW_NAMES, curatedRows, curatedSpecs, noteSeen, seenSpec, rowIds, genreNames, genreSpec, dress } from "./data/rows.js";
 
 // ---- texts ----
@@ -287,7 +287,11 @@ export async function details(ref) {
   const r = parseRef(ref);
   if (!r) return null;
   const m = await titleOf(r.id, r.kind === "s" ? "s" : "m");
-  if (!m) throw notIn("not in catalog: " + ref);
+  if (!m) {
+    const c = preItem(ref); // famili's Home card, while the catalog is still importing
+    if (!c) throw notIn("not in catalog: " + ref);
+    return { title: c.title, ...(c.poster ? { poster: c.poster } : {}), ...(c.backdrop ? { backdrop: c.backdrop } : {}), ...(c.year ? { year: c.year } : {}), ...(c.ids ? { ids: c.ids } : {}) };
+  }
   return { ...info(m), ...(m.o && m.o !== m.t ? { originalTitle: m.o } : {}) };
 }
 

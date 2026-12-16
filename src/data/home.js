@@ -43,6 +43,14 @@ export function readHome() {
   return memo;
 }
 
+/** The card of [ref] ("m:<id>" / "s:<id>") in the kept Home (its rows and fresh), or null: a title the catalog may not have yet. */
+export function preItem(ref) {
+  const d = /^[ms]:[^:]+$/.test(String(ref || "")) ? readHome() : null;
+  if (!d) return null;
+  for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
+  return d.fresh.find((c) => c && c.ref === ref) || null;
+}
+
 /**
  * The home data has to be read again: none yet, a copy too old, a trimmed one (it kept less than it read: after a restart only the
  * copy is there), or the history, the hidden titles, the catalog, the curated rows or the language changed since.
