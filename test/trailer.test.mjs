@@ -72,11 +72,12 @@ test("every failure is null", async () => {
   assert.equal(await trailer("m:1"), null);
 });
 
-test("capped at 8000 ms", async (t) => {
-  await setup(() => new Promise(() => {}));
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const p = trailer("m:1");
-  await new Promise((r) => setImmediate(r));
-  t.mock.timers.tick(8000);
-  assert.equal(await p, null);
+test("works without timers (Kino's sandbox has no setTimeout/clearTimeout)", async () => {
+  await setup((call) => (call === "trailer" ? { sources: [{ url: "https://imdb-video.media-imdb.com/a.mp4", mime: "video/mp4", height: 720 }] } : null));
+  const saved = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  delete globalThis.setTimeout; delete globalThis.clearTimeout;
+  try {
+    const r = await trailer("m:1");
+    assert.equal(r && r.sources[0].height, 720);
+  } finally { Object.assign(globalThis, saved); }
 });

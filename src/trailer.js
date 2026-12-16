@@ -1,7 +1,6 @@
 // The title's trailer, from API KIMDb (door "imdb"). Any failure is null: Kino then shows no trailer button.
 import { titles } from "./data/rows.js";
 
-const TOTAL_MS = 8000; // Kino allows 10 s; the answer must come back before that
 const asNum = (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 
 async function lookup(ref) {
@@ -29,9 +28,7 @@ async function lookup(ref) {
   };
 }
 
+// No own time cap: Kino's sandbox has no setTimeout, and Kino ends the call at 10 s (a timeout is just no trailer).
 export async function trailer(ref) {
-  let timer;
-  try {
-    return await Promise.race([lookup(ref), new Promise((res) => { timer = setTimeout(() => res(null), TOTAL_MS); })]);
-  } catch { return null; } finally { clearTimeout(timer); }
+  try { return await lookup(ref); } catch { return null; }
 }

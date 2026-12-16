@@ -4039,7 +4039,6 @@ async function widget() {
 }
 
 // src/trailer.js
-var TOTAL_MS = 8e3;
 var asNum = (v) => Number.isFinite(Number(v)) ? Number(v) : void 0;
 async function lookup(ref) {
   const r = /^([ms]):([^:]+)$/.exec(String(ref || ""));
@@ -4066,15 +4065,10 @@ async function lookup(ref) {
   };
 }
 async function trailer(ref) {
-  let timer;
   try {
-    return await Promise.race([lookup(ref), new Promise((res2) => {
-      timer = setTimeout(() => res2(null), TOTAL_MS);
-    })]);
+    return await lookup(ref);
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
