@@ -25,7 +25,7 @@ import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
 import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO } from "./ui/home.js";
 import { sectionTree, clearTreeCache } from "./ui/section.js";
-import { ensureLive, ensureLivePreview, norm as normLive } from "./live/live.js";
+import { ensureLive, ensureLivePreview, norm as normLive, liveCats, adultCat, nativeList } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
 import { fourkView } from "./fourk/page.js";
 import { fourkList, fourkDetail, resolve4K, mergeFourk } from "./fourk/scraper.js";
@@ -529,6 +529,31 @@ async function loadFourk(query, page = 1, prev = []) {
     const all = mergeFourk(page > 1 ? prev : [], add, FOURK_CAP);
     return { fourkItems: all, fourkPage: page, fourkMore: !!more && all.length < FOURK_CAP && add.length > 0, fourkFailed: false, fourkMoreFailed: false };
   } catch { return page > 1 ? { fourkMoreFailed: true } : { fourkFailed: true, fourkMore: false }; }
+}
+
+// Capability "channels": Kino's own En vivo tab gets the same TV and Radio lists as the screen (lost in 1.0.0, back in 1.2.25).
+const LIVE_KINDS = ["tv", "radio"], LIVE_PAGE = 500;
+export async function liveCategories() {
+  const out = [];
+  for (const kind of LIVE_KINDS) {
+    await ensureLive(kind);
+    for (const c of liveCats(kind)) out.push({ id: c.id, title: c.title, ...(c.id === adultCat(kind) ? { adult: true } : {}) });
+  }
+  return out.slice(0, 200);
+}
+export async function liveChannels({ categoryId, cursor } = {}) {
+  const kind = String(categoryId || "").split("-")[0];
+  if (!LIVE_KINDS.includes(kind)) return { items: [], next: null };
+  await ensureLive(kind);
+  const all = nativeList(kind, { cat: categoryId }), at = Number(cursor) || 0;
+  return { items: all.slice(at, at + LIVE_PAGE), next: at + LIVE_PAGE < all.length ? String(at + LIVE_PAGE) : null };
+}
+export async function liveSearch({ query } = {}) {
+  const q = String(query || "").trim();
+  if (!q) return { items: [] };
+  const out = [];
+  for (const kind of LIVE_KINDS) { await ensureLive(kind); out.push(...nativeList(kind, { query: q })); }
+  return { items: out.slice(0, 100) };
 }
 
 export async function resolve(ref) {

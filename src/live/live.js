@@ -30,13 +30,18 @@ export const liveCats = (kind) => (mem[kind] ? mem[kind].categories : []).map((c
  * Channels of [kind] narrowed by `cat` (full id, "tv-deportes") and/or `query` (name substring), as grid cards. The 18+ ones
  * only in their own category (as `adult: true` items): a custom card is not under Kino's 18+ lock, so they never reach one.
  */
-export function liveList(kind, { cat, query } = {}) {
+export const liveList = (kind, opts) => pick(kind, opts).map(card);
+function pick(kind, { cat, query } = {}) {
   const d = mem[kind];
   if (!d) return [];
   const q = norm(query), adult = cat === adultCat(kind);
-  return d.channels.filter((c) => isAdult(c) === adult && (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat))
-    .map(card);
+  return d.channels.filter((c) => isAdult(c) === adult && (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat));
 }
+/** The same channels as Kino's native En vivo wants them (capability "channels"): KinoLiveChannel, an 18+ one marked. */
+export const nativeList = (kind, opts) => pick(kind, opts).map((c) => ({
+  id: safeId(c.ref), title: c.name, ref: c.ref, ...(/^https:\/\//.test(c.logo || "") ? { logo: c.logo } : {}),
+  categoryId: isAdult(c) ? adultCat(kind) : `${kind}-${c.cat}`, adult: isAdult(c),
+}));
 const card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo, ...(isAdult(c) ? { adult: true } : {}) });
 let preview = null;
 /** The home preview (20 channels per kind, one small gzip JSON): downloaded once and kept; null when it never came in. Never throws. */

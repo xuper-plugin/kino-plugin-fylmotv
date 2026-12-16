@@ -1594,12 +1594,21 @@ var readLive = (kind) => mem[kind] || null;
 var isAdult = (c) => !!c && (c.adult === true || c.cat === "adultos");
 var adultCat = (kind) => `${kind}-adultos`;
 var liveCats = (kind) => (mem[kind] ? mem[kind].categories : []).map((c) => c.id === adultCat(kind) ? { ...c, title: `${String(c.title).replace(/ \+18$/, "")} +18` } : c);
-function liveList(kind, { cat, query } = {}) {
+var liveList = (kind, opts) => pick2(kind, opts).map(card);
+function pick2(kind, { cat, query } = {}) {
   const d = mem[kind];
   if (!d) return [];
   const q = norm(query), adult = cat === adultCat(kind);
-  return d.channels.filter((c) => isAdult(c) === adult && (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat)).map(card);
+  return d.channels.filter((c) => isAdult(c) === adult && (!q || norm(c.name).includes(q)) && (!cat || `${kind}-${c.cat}` === cat));
 }
+var nativeList = (kind, opts) => pick2(kind, opts).map((c) => ({
+  id: safeId(c.ref),
+  title: c.name,
+  ref: c.ref,
+  .../^https:\/\//.test(c.logo || "") ? { logo: c.logo } : {},
+  categoryId: isAdult(c) ? adultCat(kind) : `${kind}-${c.cat}`,
+  adult: isAdult(c)
+}));
 var card = (c) => ({ id: safeId(c.ref), ref: c.ref, title: c.name, kind: "live", poster: c.logo, ...isAdult(c) ? { adult: true } : {} });
 var preview = null;
 async function ensureLivePreview() {
@@ -2496,8 +2505,8 @@ var WORDS = {
 var fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] != null ? String(vars[k]) : m);
 function twin5(key, field = "text", vars) {
   const [es, en] = WORDS[key];
-  const pick2 = (i) => vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, Array.isArray(v) ? v[i] : v]));
-  return { [field]: fill(es, pick2(0)), [field + "En"]: fill(en, pick2(1)) };
+  const pick3 = (i) => vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, Array.isArray(v) ? v[i] : v]));
+  return { [field]: fill(es, pick3(0)), [field + "En"]: fill(en, pick3(1)) };
 }
 var STRING_KEYS = Object.keys(WORDS);
 
@@ -4592,6 +4601,33 @@ async function loadFourk(query, page = 1, prev = []) {
     return page > 1 ? { fourkMoreFailed: true } : { fourkFailed: true, fourkMore: false };
   }
 }
+var LIVE_KINDS = ["tv", "radio"];
+var LIVE_PAGE2 = 500;
+async function liveCategories() {
+  const out = [];
+  for (const kind of LIVE_KINDS) {
+    await ensureLive(kind);
+    for (const c of liveCats(kind)) out.push({ id: c.id, title: c.title, ...c.id === adultCat(kind) ? { adult: true } : {} });
+  }
+  return out.slice(0, 200);
+}
+async function liveChannels({ categoryId, cursor } = {}) {
+  const kind = String(categoryId || "").split("-")[0];
+  if (!LIVE_KINDS.includes(kind)) return { items: [], next: null };
+  await ensureLive(kind);
+  const all = nativeList(kind, { cat: categoryId }), at = Number(cursor) || 0;
+  return { items: all.slice(at, at + LIVE_PAGE2), next: at + LIVE_PAGE2 < all.length ? String(at + LIVE_PAGE2) : null };
+}
+async function liveSearch({ query } = {}) {
+  const q = String(query || "").trim();
+  if (!q) return { items: [] };
+  const out = [];
+  for (const kind of LIVE_KINDS) {
+    await ensureLive(kind);
+    out.push(...nativeList(kind, { query: q }));
+  }
+  return { items: out.slice(0, 100) };
+}
 async function resolve(ref) {
   const t0 = Date.now();
   const s = String(ref || "");
@@ -5073,6 +5109,9 @@ export {
   episodes,
   home,
   homeStep,
+  liveCategories,
+  liveChannels,
+  liveSearch,
   read,
   resolve,
   screen,

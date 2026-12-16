@@ -4,7 +4,7 @@ import { gzipSync } from "node:zlib";
 import { SECTIONS, navSection, isSection } from "../src/ui/shell.js";
 import { ensureLive, readLive, liveList, liveCats, clearLive } from "../src/live/live.js";
 import { liveView } from "../src/live/livepage.js";
-import { resolve, screenEvent } from "../src/plugin.js";
+import { resolve, screenEvent, liveCategories, liveChannels, liveSearch } from "../src/plugin.js";
 
 const TV = { v: 1, kind: "tv", categories: [{ id: "tv-deportes", title: "TV · Deportes" }, { id: "tv-cine", title: "TV · Cine" }],
   channels: [
@@ -81,4 +81,18 @@ test("resolve tv:/radio: routes and falls back to a twin of the same name", asyn
   const tvs = await resolve("tv:public8934:aaa");
   assert.match(tvs.url, /^https:\/\/st\/v2\/stitch\/hls\/channel\/bbb\//);
   await assert.rejects(resolve("tv:public8934:zzz"), (e) => e.code === "unavailable");
+});
+
+test("native En vivo (capability channels): categories, paged channels and search from the same lists", async () => {
+  clearLive();
+  const RADIO = { v: 1, kind: "radio", categories: [{ id: "radio-pop", title: "Radio · Pop" }], channels: [{ ref: "radio:s1", name: "Pop FM", logo: "http://x", cat: "pop" }] };
+  install(async (url) => ok(gz(String(url).includes("live-radio") ? RADIO : TV)));
+  assert.deepEqual((await liveCategories()).map((c) => c.id), ["tv-deportes", "tv-cine", "radio-pop"]);
+  const page = await liveChannels({ categoryId: "tv-deportes", cursor: null });
+  assert.deepEqual(page.items.map((c) => c.ref), ["tv:public8934:aaa", "tv:pluto:bbb"]);
+  assert.equal(page.items[0].categoryId, "tv-deportes");
+  assert.equal(page.next, null);
+  assert.deepEqual((await liveChannels({ categoryId: "nope", cursor: null })).items, []);
+  const hits = (await liveSearch({ query: "pop" })).items;
+  assert.deepEqual(hits.map((c) => [c.ref, c.adult, c.logo]), [["radio:s1", false, undefined]]); // http logo dropped
 });

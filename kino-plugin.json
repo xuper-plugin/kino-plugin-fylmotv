@@ -1,7 +1,7 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "1.2.24",
+  "version": "1.2.25",
   "telemetry": true,
   "apiVersion": 35,
   "entry": "plugin.js",
@@ -11,7 +11,9 @@
   "discoverable": true,
   "categories": [
     "movies",
-    "series"
+    "series",
+    "live",
+    "radio"
   ],
   "color": "#10bd8e",
   "capabilities": [
@@ -24,7 +26,8 @@
     "catalog",
     "storageLarge",
     "byteSource",
-    "homeWidget"
+    "homeWidget",
+    "channels"
   ],
   "catalogLarge": true,
   "hosts": [
@@ -35,6 +38,7 @@
     "imdb-video.media-imdb.com"
   ],
   "streamHosts": "any",
+  "liveStreamHosts": "any",
   "fetchHosts": "any",
   "section": {
     "label": "FYLMOTV",
@@ -150,6 +154,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "99afa2cd1296b2b2c21fca39c10103019b857a68822894bd8b47f2eb6f3a0b07941c1858f330c7f7f29d8e8a8467866362b5f1c97f556e8924576dd21877a10e"
+    "value": "026ed20f686583cb475522228d37e0b2f3ed7409d569b3db4d02b10dfb3625682d8413590b2f5637514bf9f0946b1cf7b12cfb45af4a9cd9e9a090d7b928c50a"
   }
 }
