@@ -1,4 +1,5 @@
 // The live lists (TV and Radio): one gzip JSON per kind in the "live" release, kept in memory (not in kino.catalog: the VOD catalog
+import { fetchRelease } from "../catalog/release.js";
 // sync owns that). Shape: { v:1, kind, categories:[{id:"tv-deportes",title}], channels:[{ref,name,logo,cat,country}] }.
 const URL = (kind) => `https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/live/live-${kind}.json.gz`;
 const mem = {};
@@ -11,7 +12,7 @@ export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, 
 export async function ensureLive(kind) {
   if (mem[kind]) return mem[kind];
   try {
-    const r = await kino.fetch(URL(kind), { timeoutMs: 8000 });
+    const r = await fetchRelease(URL(kind), { timeoutMs: 8000 });
     if (!r || !r.ok) return mem[kind] || null;
     const d = JSON.parse(kino.crypto.gunzip(r.base64()));
     if (d && Array.isArray(d.channels)) mem[kind] = { categories: Array.isArray(d.categories) ? d.categories : [], channels: d.channels };
@@ -42,7 +43,7 @@ let preview = null;
 export async function ensureLivePreview() {
   if (preview) return preview;
   try {
-    const r = await kino.fetch(URL("preview"), { timeoutMs: 8000 });
+    const r = await fetchRelease(URL("preview"), { timeoutMs: 8000 });
     if (!r || !r.ok) return preview;
     const d = JSON.parse(kino.crypto.gunzip(r.base64()));
     if (d && Array.isArray(d.tv) && Array.isArray(d.radio)) preview = d;

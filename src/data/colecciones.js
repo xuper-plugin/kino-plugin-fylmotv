@@ -1,4 +1,5 @@
 // The "Colecciones" (franchises): one gzip JSON in the "catalog" release, kept in memory. Shape:
+import { fetchRelease } from "../catalog/release.js";
 // { v:1, at, collections:[{ id, title, titleEn, poster, items:[{ id, ref, title, kind, poster, year }] }] }.
 const URL = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/colecciones.json.gz";
 let mem = null;
@@ -7,7 +8,7 @@ let mem = null;
 export async function ensureColecciones() {
   if (mem) return mem;
   try {
-    const r = await kino.fetch(URL, { timeoutMs: 8000 });
+    const r = await fetchRelease(URL, { timeoutMs: 8000 });
     if (!r || !r.ok) return mem;
     const d = JSON.parse(kino.crypto.gunzip(r.base64()));
     if (d && Array.isArray(d.collections)) mem = d.collections.filter((c) => c && c.id && Array.isArray(c.items));
