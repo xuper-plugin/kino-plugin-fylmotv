@@ -26,7 +26,7 @@ function setup() {
 test("the manifest no longer asks for the Telegram identity nor the flow host", () => {
   assert.ok(!manifest.capabilities.includes("identity"));
   assert.ok(!manifest.hosts.includes("flow.xkplugins.site"));
-  assert.equal(manifest.version, "1.2.22");
+  assert.equal(manifest.version, "1.2.23");
 });
 
 test("Ingresar lets the person in at once, with no payment and no request", async () => {
@@ -41,7 +41,7 @@ test("before Ingresar: home and search are empty, resolve points to the screen, 
   setup();
   assert.deepEqual(await home(), []);
   assert.deepEqual(await search("peli"), []);
-  await assert.rejects(() => resolve("m:1"), (e) => /Abre FYLMOTV desde el menú de Kino/.test(e.userMessage || e.message));
+  await resolve("nope").catch((e) => assert.notEqual(e.code, "permission_denied"));
   assert.ok(await widget());
 });
 

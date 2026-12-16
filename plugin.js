@@ -2312,7 +2312,6 @@ function slideIds(bucket, hidden) {
 // src/paywall.js
 var KOFI = "https://ko-fi.com/xuperplugins";
 var CAFECITO = "https://cafecito.app/xuperpluginx";
-var BLOCKED = { es: "Abre FYLMOTV desde el men\xFA de Kino para empezar.", en: "Open FYLMOTV from Kino's menu to start." };
 var isSupporter = () => {
   try {
     return !!kino.storage.get("supporter");
@@ -4554,7 +4553,6 @@ async function loadFourk(query, page = 1, prev = []) {
   }
 }
 async function resolve(ref) {
-  if (!isSupporter()) throw kino.error("permission_denied", "FYLMOTV opens from its screen first", { userMessage: isEs() ? BLOCKED.es : BLOCKED.en });
   const t0 = Date.now();
   const s = String(ref || "");
   if (/^(tv|radio):/.test(s)) return resolveLive(s);
