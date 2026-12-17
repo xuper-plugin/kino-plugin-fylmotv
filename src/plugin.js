@@ -831,7 +831,7 @@ export async function screenEvent(ev) {
       case PIN_NO: { // the "add FYLMOTV to your home screen" card (Inicio, phone): asked once; Add pins Kino's launcher shortcut
         try { kino.storage.set("pinAsked", "1"); } catch { /* no storage: the card stays */ }
         clearTreeCache();
-        return name === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
+        return name === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } }; // a changed state redraws without the card
       }
       case "open": {
         if (!isSupporter()) return { state: { ready: true }, focus: "pwEnter" }; // the welcome: the TV opens on Ingresar, not on the Close

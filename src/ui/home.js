@@ -9,7 +9,10 @@ import { LOGO } from "../logo.js";
 export const PIN_YES = "pinYes";
 export const PIN_NO = "pinNo";
 /** Once, on a phone: invite the person to pin FYLMOTV to Android's home screen (Kino's go.addShortcut, as ClaudIA; the launcher confirms). */
-export const askPin = (ctx) => !(ctx && ctx.device === "tv") && (() => { try { return !kino.storage.get("pinAsked"); } catch { return false; } })();
+export const askPin = (ctx) => !(ctx && ctx.device === "tv") && !homeBusy(ctx) && (() => { try { return !kino.storage.get("pinAsked"); } catch { return false; } })();
+// Kino runs one call at a time and drops a go.addShortcut answered more than 5 s after the tap: the card waits until no homeTick is
+// due (the home's load or its TMDB logos), so an "Agregar" never queues behind one.
+const homeBusy = (ctx) => { const s = (ctx && ctx.state) || {}; return !!(s.homeLoad || s.homeLogo); };
 // flat on purpose (a Column, no Card): Kino allows 10 levels and the home's rows already sit 5 deep
 const pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, children: [
   { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
@@ -98,7 +101,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
       : [railSkeleton(1), railSkeleton(2)])];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || (ctx && ctx.device === "tv") ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...(section === "home" && askPin(ctx) ? [pinInvite()] : []), ...rows] },
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...(section === "home" && data && askPin(ctx) ? [pinInvite()] : []), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
   return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });

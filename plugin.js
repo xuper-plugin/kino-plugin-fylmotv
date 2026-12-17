@@ -1965,13 +1965,17 @@ var LOGO_ASPECT = "1:1";
 // src/ui/home.js
 var PIN_YES = "pinYes";
 var PIN_NO = "pinNo";
-var askPin = (ctx) => !(ctx && ctx.device === "tv") && (() => {
+var askPin = (ctx) => !(ctx && ctx.device === "tv") && !homeBusy(ctx) && (() => {
   try {
     return !kino.storage.get("pinAsked");
   } catch {
     return false;
   }
 })();
+var homeBusy = (ctx) => {
+  const s = ctx && ctx.state || {};
+  return !!(s.homeLoad || s.homeLogo);
+};
 var pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, children: [
   { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
     { type: "CircleAvatar", key: "home-pin-av", image: LOGO, radius: 20, labelText: "FYLMOTV" },
@@ -2048,7 +2052,7 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   }] : [railSkeleton(1), railSkeleton(2)]];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...section2 === "home" && askPin(ctx) ? [pinInvite()] : [], ...rows] },
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...section2 === "home" && data && askPin(ctx) ? [pinInvite()] : [], ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
   return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });
@@ -4894,7 +4898,7 @@ async function screenEvent(ev) {
         } catch {
         }
         clearTreeCache();
-        return name === PIN_YES ? { state: {}, go: { addShortcut: true } } : { state: {} };
+        return name === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } };
       }
       case "open": {
         if (!isSupporter()) return { state: { ready: true }, focus: "pwEnter" };
