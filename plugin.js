@@ -1625,6 +1625,197 @@ async function ensureLivePreview() {
 var readLivePreview = () => preview;
 var liveCards = (list2) => (Array.isArray(list2) ? list2 : []).map(card);
 
+// src/data/rows.js
+var isEs = () => !/^en/i.test(String(kino.lang || ""));
+var MIN_GENRE = 3;
+var GET_BATCH = 500;
+var HOME_ROW = 12;
+var MIN_OK = 6;
+var SLIDES = 8;
+var SLIDE_CANDIDATES = 24;
+var FAILED_KEY = "noCopy";
+var FAILED_DAYS = 7;
+var FAILED_MAX = 500;
+function stored(name, fallback) {
+  try {
+    const v = kino.storage.get(name);
+    return v ? JSON.parse(v) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function failedList() {
+  const l = stored(FAILED_KEY, []);
+  const from = Date.now() - FAILED_DAYS * 864e5;
+  return Array.isArray(l) ? l.filter((x) => Array.isArray(x) && Number(x[1]) > from) : [];
+}
+var hiddenSet = () => new Set(failedList().map((x) => String(x[0])));
+function noteFailed(id) {
+  try {
+    const l = failedList().filter((x) => String(x[0]) !== id);
+    l.push([id, Date.now()]);
+    l.sort((a, b) => Number(b[1]) - Number(a[1]));
+    kino.storage.set(FAILED_KEY, JSON.stringify(l.slice(0, FAILED_MAX)));
+  } catch {
+  }
+}
+function forgetFailed(id) {
+  try {
+    const l = failedList();
+    if (l.some((x) => String(x[0]) === id)) kino.storage.set(FAILED_KEY, JSON.stringify(l.filter((x) => String(x[0]) !== id)));
+  } catch {
+  }
+}
+var bucketOf = (B, key) => Array.isArray(B[key]) && B[key].length === 2 ? B[key] : [[], []];
+function recentBucket(B, kind) {
+  if (Array.isArray(B[kind])) return bucketOf(B, kind);
+  return [[], stored(kind === "s" ? "recentS" : "recentM", []).slice(0, 300)];
+}
+var unique = (ids) => [...new Set(ids)];
+async function getAll2(ids) {
+  const out = [];
+  for (let at = 0; at < ids.length; at += GET_BATCH) out.push(...await kino.catalog.get(ids.slice(at, at + GET_BATCH)));
+  return out;
+}
+async function titles(ids) {
+  const out = /* @__PURE__ */ new Map();
+  for (const it of await getAll2(ids.map((i) => "t:" + i))) if (it && it.data && /^t:[^:]+$/.test(it.id)) out.set(it.id.slice(2), { ...it.data, i: it.id.slice(2) });
+  return ids.map((i) => out.get(String(i))).filter(Boolean);
+}
+var num2 = (x) => {
+  const n = Number(x);
+  return Number.isFinite(n) ? n : void 0;
+};
+var yearOf = (y) => {
+  const n = num2(y);
+  return n !== void 0 && n > 0 ? Math.trunc(n) : void 0;
+};
+var idsOf = (m) => {
+  const ids = {};
+  const tm = num2(m.tm);
+  if (tm !== void 0 && tm > 0) ids.tmdb = tm;
+  if (/^tt\d{5,10}$/.test(String(m.im || ""))) ids.imdb = m.im;
+  return ids;
+};
+var genresOf2 = (m) => codesOf(m.g).map((c) => nameOf(c, isEs()));
+function card2(m) {
+  const tv = m.k === "s";
+  return {
+    id: (tv ? "s" : "m") + m.i,
+    ref: (tv ? "s:" : "m:") + m.i,
+    title: m.t,
+    kind: (
+      /** @type {"movie" | "series"} */
+      tv ? "series" : "movie"
+    ),
+    year: yearOf(m.y),
+    poster: m.p,
+    backdrop: m.b,
+    ids: idsOf(m)
+  };
+}
+var cards = async (ids) => (await titles(ids)).map(card2);
+var HOME_ROW_NAMES = {
+  1: ["Tendencias", "Trending"],
+  2: ["Pel\xEDculas en tendencia", "Trending movies"],
+  3: ["Series en tendencia", "Trending series"],
+  4: ["Nuevos cap\xEDtulos este mes", "New episodes this month"],
+  5: ["Estrenos", "New releases"],
+  6: ["Series estrenadas este mes", "Series premiering this month"],
+  7: ["Las m\xE1s vistas: pel\xEDculas", "Most watched: movies"],
+  8: ["Las m\xE1s vistas: series", "Most watched: series"]
+};
+var HOME_ROW_KIND = { 2: "m", 5: "m", 7: "m", 3: "s", 4: "s", 6: "s", 8: "s" };
+var MIN_CURATED = 4;
+var curatedRows = () => {
+  const h = stored("home", null);
+  return h && Array.isArray(h.rows) ? h.rows.filter((x) => x && HOME_ROW_NAMES[x.r] && Array.isArray(x.ids)) : [];
+};
+function curatedSpecs(hidden, kind) {
+  const specs = [];
+  for (const { r, ids } of curatedRows()) {
+    if (kind && HOME_ROW_KIND[r] && HOME_ROW_KIND[r] !== kind) continue;
+    const [es, en] = HOME_ROW_NAMES[r];
+    specs.push({ id: "home." + r, title: es, titleEn: en, ref: `browse:h:${kind || "a"}:${r}`, ids: ids.map(String).filter((i) => !hidden.has(i)), only: kind || "", min: MIN_CURATED });
+  }
+  return specs;
+}
+var SEEN_KEY = "seen1";
+var SEEN_MAX = 40;
+var seenList = () => {
+  const l = stored(SEEN_KEY, []);
+  return Array.isArray(l) ? l.filter((x) => x && typeof x.id === "string") : [];
+};
+function noteSeen(p) {
+  try {
+    const [s, e] = p.kind === "s" ? p.key.split(".").map(Number) : [];
+    const entry = { id: p.id, kind: p.kind, ...p.kind === "s" && Number.isFinite(s) && Number.isFinite(e) ? { s, e } : {}, at: Date.now() };
+    kino.storage.set(SEEN_KEY, JSON.stringify([entry, ...seenList().filter((x) => x.id !== p.id)].slice(0, SEEN_MAX)));
+  } catch {
+  }
+}
+function seenSpec(hidden, kind, cats) {
+  const list2 = seenList().filter((x) => !hidden.has(x.id));
+  const badges = {};
+  for (const x of list2) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
+  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list2.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
+}
+function latestBadge(m) {
+  if (!m || m.k !== "s" || typeof m.e !== "string") return "";
+  let best = null;
+  for (const k of m.e.split(",")) {
+    const [a, b] = k.split(".").map(Number);
+    if (Number.isFinite(a) && Number.isFinite(b) && (!best || a > best[0] || a === best[0] && b > best[1])) best = [a, b];
+  }
+  return best ? (isEs() ? "T" : "S") + `${best[0]} \xB7 E${best[1]}` : "";
+}
+var rowIds = (bucket, hidden) => pick(bucket, hidden, HOME_ROW, MIN_OK);
+function genreNames(B, prefix, min = MIN_GENRE) {
+  const size = (code) => {
+    const [o, r] = bucketOf(B, prefix + code);
+    return o.length + r.length;
+  };
+  const codes = [];
+  for (const k of Object.keys(B)) if (k.startsWith(prefix) && isCode(Number(k.slice(prefix.length)))) codes.push(Number(k.slice(prefix.length)));
+  return [...new Set(codes)].map((code) => ({ code, n: size(code) })).filter((x) => x.n >= min).sort((x, y) => y.n - x.n || x.code - y.code).map((x) => x.code);
+}
+var genreSpec = (code, ref, ids) => ({ id: "genre." + code, title: nameOf(code, true), titleEn: nameOf(code, false), ref, ids });
+async function dress(specs, candidates = []) {
+  const all = unique([...specs.flatMap((r) => r.ids), ...candidates]);
+  const byId = new Map((await titles(all)).map((m) => [m.i, m]));
+  const cardsOf = (ids) => ids.map((i) => byId.get(i)).filter(Boolean).map(card2);
+  const fits = (spec, i) => {
+    const m = byId.get(i);
+    return !!m && (!spec.only || m.k === spec.only) && (!spec.has || codesOf(m.g).some((c) => spec.has.includes(c)));
+  };
+  const rows = specs.map(({ ids, only, has: has2, min, badges, badge: badge2, max, ...r }) => {
+    const spec = { only, has: has2 };
+    const items = ids.filter((i) => fits(spec, i)).slice(0, max || HOME_ROW).map((i) => {
+      const m = byId.get(i);
+      const b = badges && badges[i] ? badges[i] : badge2 ? badge2(m) : "";
+      return b ? { ...card2(m), badges: [b] } : card2(m);
+    });
+    return { ...r, items, need: min || 1 };
+  }).filter((r) => r.items.length >= r.need).map(({ need, ...r }) => r);
+  if (status().ready && byId.size > 0 && specs.some((s) => s.id === "seen")) {
+    const seen = seenList();
+    const kept = seen.filter((x) => byId.has(x.id) || !specs.find((s) => s.id === "seen").ids.includes(x.id));
+    if (kept.length !== seen.length) {
+      try {
+        kino.storage.set(SEEN_KEY, JSON.stringify(kept));
+      } catch {
+      }
+    }
+  }
+  const slides = candidates.map((i) => byId.get(i)).filter((m) => m && m.b).slice(0, SLIDES).map(card2);
+  return { rows, slides, byId };
+}
+function slideIds(bucket, hidden) {
+  const [o, r] = bucket;
+  const keep2 = (l) => (hidden ? l.filter((i) => !hidden.has(i)) : l).slice(0, SLIDE_CANDIDATES);
+  return [...keep2(o), ...keep2(r)];
+}
+
 // src/data/colecciones.js
 var URL2 = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/colecciones.json.gz";
 var mem2 = null;
@@ -1641,6 +1832,18 @@ async function ensureColecciones() {
 }
 var readColecciones = () => mem2;
 var findColeccion = (id) => (mem2 || []).find((c) => c.id === id) || null;
+async function enrichColeccion(col) {
+  if (!col || !Array.isArray(col.items) || col.items.every((it) => it.ids)) return;
+  const wanted = col.items.map((it) => /^([ms]):([^:]+)$/.exec(String(it && it.ref)));
+  const byId = new Map((await titles(wanted.filter(Boolean).map((m) => m[2]))).map((m) => [m.i, m]));
+  col.items.forEach((it, n) => {
+    const m = wanted[n] && byId.get(wanted[n][2]);
+    if (!m || m.k !== wanted[n][1]) return;
+    const c = card2(m);
+    if (Object.keys(c.ids).length) it.ids = c.ids;
+    if (!it.year && c.year) it.year = c.year;
+  });
+}
 
 // src/ui/rows.js
 var TOP_N = 10;
@@ -2127,197 +2330,6 @@ async function readBytes({ handle, offset, length } = {}) {
   return { bytes: toB64(out) };
 }
 
-// src/data/rows.js
-var isEs = () => !/^en/i.test(String(kino.lang || ""));
-var MIN_GENRE = 3;
-var GET_BATCH = 500;
-var HOME_ROW = 12;
-var MIN_OK = 6;
-var SLIDES = 8;
-var SLIDE_CANDIDATES = 24;
-var FAILED_KEY = "noCopy";
-var FAILED_DAYS = 7;
-var FAILED_MAX = 500;
-function stored(name, fallback) {
-  try {
-    const v = kino.storage.get(name);
-    return v ? JSON.parse(v) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function failedList() {
-  const l = stored(FAILED_KEY, []);
-  const from = Date.now() - FAILED_DAYS * 864e5;
-  return Array.isArray(l) ? l.filter((x) => Array.isArray(x) && Number(x[1]) > from) : [];
-}
-var hiddenSet = () => new Set(failedList().map((x) => String(x[0])));
-function noteFailed(id) {
-  try {
-    const l = failedList().filter((x) => String(x[0]) !== id);
-    l.push([id, Date.now()]);
-    l.sort((a, b) => Number(b[1]) - Number(a[1]));
-    kino.storage.set(FAILED_KEY, JSON.stringify(l.slice(0, FAILED_MAX)));
-  } catch {
-  }
-}
-function forgetFailed(id) {
-  try {
-    const l = failedList();
-    if (l.some((x) => String(x[0]) === id)) kino.storage.set(FAILED_KEY, JSON.stringify(l.filter((x) => String(x[0]) !== id)));
-  } catch {
-  }
-}
-var bucketOf = (B, key) => Array.isArray(B[key]) && B[key].length === 2 ? B[key] : [[], []];
-function recentBucket(B, kind) {
-  if (Array.isArray(B[kind])) return bucketOf(B, kind);
-  return [[], stored(kind === "s" ? "recentS" : "recentM", []).slice(0, 300)];
-}
-var unique = (ids) => [...new Set(ids)];
-async function getAll2(ids) {
-  const out = [];
-  for (let at = 0; at < ids.length; at += GET_BATCH) out.push(...await kino.catalog.get(ids.slice(at, at + GET_BATCH)));
-  return out;
-}
-async function titles(ids) {
-  const out = /* @__PURE__ */ new Map();
-  for (const it of await getAll2(ids.map((i) => "t:" + i))) if (it && it.data && /^t:[^:]+$/.test(it.id)) out.set(it.id.slice(2), { ...it.data, i: it.id.slice(2) });
-  return ids.map((i) => out.get(String(i))).filter(Boolean);
-}
-var num2 = (x) => {
-  const n = Number(x);
-  return Number.isFinite(n) ? n : void 0;
-};
-var yearOf = (y) => {
-  const n = num2(y);
-  return n !== void 0 && n > 0 ? Math.trunc(n) : void 0;
-};
-var idsOf = (m) => {
-  const ids = {};
-  const tm = num2(m.tm);
-  if (tm !== void 0 && tm > 0) ids.tmdb = tm;
-  if (/^tt\d{5,10}$/.test(String(m.im || ""))) ids.imdb = m.im;
-  return ids;
-};
-var genresOf2 = (m) => codesOf(m.g).map((c) => nameOf(c, isEs()));
-function card2(m) {
-  const tv = m.k === "s";
-  return {
-    id: (tv ? "s" : "m") + m.i,
-    ref: (tv ? "s:" : "m:") + m.i,
-    title: m.t,
-    kind: (
-      /** @type {"movie" | "series"} */
-      tv ? "series" : "movie"
-    ),
-    year: yearOf(m.y),
-    poster: m.p,
-    backdrop: m.b,
-    ids: idsOf(m)
-  };
-}
-var cards = async (ids) => (await titles(ids)).map(card2);
-var HOME_ROW_NAMES = {
-  1: ["Tendencias", "Trending"],
-  2: ["Pel\xEDculas en tendencia", "Trending movies"],
-  3: ["Series en tendencia", "Trending series"],
-  4: ["Nuevos cap\xEDtulos este mes", "New episodes this month"],
-  5: ["Estrenos", "New releases"],
-  6: ["Series estrenadas este mes", "Series premiering this month"],
-  7: ["Las m\xE1s vistas: pel\xEDculas", "Most watched: movies"],
-  8: ["Las m\xE1s vistas: series", "Most watched: series"]
-};
-var HOME_ROW_KIND = { 2: "m", 5: "m", 7: "m", 3: "s", 4: "s", 6: "s", 8: "s" };
-var MIN_CURATED = 4;
-var curatedRows = () => {
-  const h = stored("home", null);
-  return h && Array.isArray(h.rows) ? h.rows.filter((x) => x && HOME_ROW_NAMES[x.r] && Array.isArray(x.ids)) : [];
-};
-function curatedSpecs(hidden, kind) {
-  const specs = [];
-  for (const { r, ids } of curatedRows()) {
-    if (kind && HOME_ROW_KIND[r] && HOME_ROW_KIND[r] !== kind) continue;
-    const [es, en] = HOME_ROW_NAMES[r];
-    specs.push({ id: "home." + r, title: es, titleEn: en, ref: `browse:h:${kind || "a"}:${r}`, ids: ids.map(String).filter((i) => !hidden.has(i)), only: kind || "", min: MIN_CURATED });
-  }
-  return specs;
-}
-var SEEN_KEY = "seen1";
-var SEEN_MAX = 40;
-var seenList = () => {
-  const l = stored(SEEN_KEY, []);
-  return Array.isArray(l) ? l.filter((x) => x && typeof x.id === "string") : [];
-};
-function noteSeen(p) {
-  try {
-    const [s, e] = p.kind === "s" ? p.key.split(".").map(Number) : [];
-    const entry = { id: p.id, kind: p.kind, ...p.kind === "s" && Number.isFinite(s) && Number.isFinite(e) ? { s, e } : {}, at: Date.now() };
-    kino.storage.set(SEEN_KEY, JSON.stringify([entry, ...seenList().filter((x) => x.id !== p.id)].slice(0, SEEN_MAX)));
-  } catch {
-  }
-}
-function seenSpec(hidden, kind, cats) {
-  const list2 = seenList().filter((x) => !hidden.has(x.id));
-  const badges = {};
-  for (const x of list2) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
-  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list2.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
-}
-function latestBadge(m) {
-  if (!m || m.k !== "s" || typeof m.e !== "string") return "";
-  let best = null;
-  for (const k of m.e.split(",")) {
-    const [a, b] = k.split(".").map(Number);
-    if (Number.isFinite(a) && Number.isFinite(b) && (!best || a > best[0] || a === best[0] && b > best[1])) best = [a, b];
-  }
-  return best ? (isEs() ? "T" : "S") + `${best[0]} \xB7 E${best[1]}` : "";
-}
-var rowIds = (bucket, hidden) => pick(bucket, hidden, HOME_ROW, MIN_OK);
-function genreNames(B, prefix, min = MIN_GENRE) {
-  const size = (code) => {
-    const [o, r] = bucketOf(B, prefix + code);
-    return o.length + r.length;
-  };
-  const codes = [];
-  for (const k of Object.keys(B)) if (k.startsWith(prefix) && isCode(Number(k.slice(prefix.length)))) codes.push(Number(k.slice(prefix.length)));
-  return [...new Set(codes)].map((code) => ({ code, n: size(code) })).filter((x) => x.n >= min).sort((x, y) => y.n - x.n || x.code - y.code).map((x) => x.code);
-}
-var genreSpec = (code, ref, ids) => ({ id: "genre." + code, title: nameOf(code, true), titleEn: nameOf(code, false), ref, ids });
-async function dress(specs, candidates = []) {
-  const all = unique([...specs.flatMap((r) => r.ids), ...candidates]);
-  const byId = new Map((await titles(all)).map((m) => [m.i, m]));
-  const cardsOf = (ids) => ids.map((i) => byId.get(i)).filter(Boolean).map(card2);
-  const fits = (spec, i) => {
-    const m = byId.get(i);
-    return !!m && (!spec.only || m.k === spec.only) && (!spec.has || codesOf(m.g).some((c) => spec.has.includes(c)));
-  };
-  const rows = specs.map(({ ids, only, has: has2, min, badges, badge: badge2, max, ...r }) => {
-    const spec = { only, has: has2 };
-    const items = ids.filter((i) => fits(spec, i)).slice(0, max || HOME_ROW).map((i) => {
-      const m = byId.get(i);
-      const b = badges && badges[i] ? badges[i] : badge2 ? badge2(m) : "";
-      return b ? { ...card2(m), badges: [b] } : card2(m);
-    });
-    return { ...r, items, need: min || 1 };
-  }).filter((r) => r.items.length >= r.need).map(({ need, ...r }) => r);
-  if (status().ready && byId.size > 0 && specs.some((s) => s.id === "seen")) {
-    const seen = seenList();
-    const kept = seen.filter((x) => byId.has(x.id) || !specs.find((s) => s.id === "seen").ids.includes(x.id));
-    if (kept.length !== seen.length) {
-      try {
-        kino.storage.set(SEEN_KEY, JSON.stringify(kept));
-      } catch {
-      }
-    }
-  }
-  const slides = candidates.map((i) => byId.get(i)).filter((m) => m && m.b).slice(0, SLIDES).map(card2);
-  return { rows, slides, byId };
-}
-function slideIds(bucket, hidden) {
-  const [o, r] = bucket;
-  const keep2 = (l) => (hidden ? l.filter((i) => !hidden.has(i)) : l).slice(0, SLIDE_CANDIDATES);
-  return [...keep2(o), ...keep2(r)];
-}
-
 // src/paywall.js
 var KOFI = "https://ko-fi.com/xuperplugins";
 var CAFECITO = "https://cafecito.app/xuperpluginx";
@@ -2405,7 +2417,7 @@ function cardOf(item) {
   if (item.badges) out.badges = item.badges;
   if (item.rating !== void 0) out.rating = item.rating;
   if (item.year !== void 0) out.year = item.year;
-  if (item.ids && item.ids.tmdb) out.ids = { tmdb: item.ids.tmdb };
+  if (item.ids && (item.ids.tmdb || item.ids.imdb)) out.ids = { ...item.ids.tmdb ? { tmdb: item.ids.tmdb } : {}, ...item.ids.imdb ? { imdb: item.ids.imdb } : {} };
   if (item.lang) out.lang = item.lang;
   if (item.adult === true) out.adult = true;
   return out;
@@ -5048,6 +5060,10 @@ async function screenEvent(ev) {
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) {
           await ensureColecciones();
+          try {
+            await enrichColeccion(findColeccion(name.slice(4)));
+          } catch {
+          }
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
         }
         if (navSection(name) === "4k") {

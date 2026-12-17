@@ -29,7 +29,7 @@ import { ensureLive, ensureLivePreview, norm as normLive, liveCats, adultCat, na
 import { liveView } from "./live/livepage.js";
 import { fourkView } from "./fourk/page.js";
 import { fourkList, fourkDetail, resolve4K, mergeFourk } from "./fourk/scraper.js";
-import { ensureColecciones } from "./data/colecciones.js";
+import { ensureColecciones, findColeccion, enrichColeccion } from "./data/colecciones.js";
 import { coleccionView } from "./ui/coleccion.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
@@ -957,6 +957,7 @@ export async function screenEvent(ev) {
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) { // a collection's page; its tile's id is slug()ed, so match by that
           await ensureColecciones();
+          try { await enrichColeccion(findColeccion(name.slice(4))); } catch { /* the grid still opens, without ids */ }
           return { state: { section: "col", col: name.slice(4), colFailed: false } };
         }
         if (navSection(name) === "4k") {
