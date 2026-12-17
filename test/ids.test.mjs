@@ -16,7 +16,7 @@ test("colecciones: los items reciben ids y año del catálogo (mismo tipo), nunc
   const col = { id: "c", items: [{ ref: "m:10", title: "A" }, { ref: "m:20", title: "B" }, { ref: "m:30", title: "C" }, { ref: "m:99", title: "D", year: 1999 }] };
   await enrichColeccion(col);
   assert.deepEqual(col.items[0].ids, { tmdb: 36557, imdb: "tt0381061" });
-  assert.equal(col.items[0].year, 2006);
+  assert.equal(col.items[0].year, "2006");
   assert.equal(col.items[1].ids, undefined, "m:20 is a series record");
   assert.equal(col.items[2].ids, undefined);
   assert.equal(col.items[3].year, 1999);

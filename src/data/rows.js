@@ -65,7 +65,7 @@ export async function titles(ids) {
 }
 
 export const num = (x) => { const n = Number(x); return Number.isFinite(n) ? n : undefined; };
-export const yearOf = (y) => { const n = num(y); return n !== undefined && n > 0 ? Math.trunc(n) : undefined; };
+export const yearOf = (y) => { const n = num(y); return n !== undefined && n >= 1900 && n <= new Date().getFullYear() + 1 ? String(Math.trunc(n)) : undefined; }; // text: Kino drops a numeric year
 export const idsOf = (m) => {
   const ids = {};
   const tm = num(m.tm);
