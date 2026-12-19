@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { createKino } from "../sdk/kino-shim.mjs";
-import { step, ensureFresh } from "../src/catalog/sync.js";
+import { step, ensureFresh, status } from "../src/catalog/sync.js";
 import { cleanHome, cleanLogos } from "../src/catalog/lists.js";
 import { resetHome, loadHome, homeStale } from "../src/data/home.js";
 import { sectionData } from "../src/ui/section.js";
@@ -312,4 +312,34 @@ test("the stored index names home A (kept without logos), the live index home B 
   state = { ...state, ...(await plugin.screenEvent(evn("homeTick", state))).state };
   assert.equal((await loadHome()).logo.m1, "https://image.tmdb.org/t/p/w500/l1.png");
   assert.deepEqual(stored(kino).logos, { 1: "/l1.png" });
+});
+
+test("scripts/gen-home.mjs over a schema-3 release: the same rows as the imported catalog, with no title file and no stored index to lean on", async () => {
+  const { generate } = await import("../scripts/gen-home.mjs");
+  const { rel } = await setup(null);
+  const want = await homeData();
+  rel.reset();
+  const made = await generate({ key, fetchImpl: rel.fetchImpl });
+  assert.ok(made.rows.some((r) => r.items.length));
+  assert.deepEqual(made.rows, want.rows);
+  assert.equal(rel.hits.filter(([, name]) => name.startsWith("t/")).length, 0, "no title file is downloaded");
+  assert.ok(rel.fetches["index-v3.json"] >= 1, "the index is read from the network, not from storage");
+});
+
+test("a first install reads the curated file once its rows can be drawn, never before: it would hold the bar at 0 %", async () => {
+  const rel = release();
+  const parts = [TITLES.slice(0, 12), TITLES.slice(12)].map((titles, n) => rel.put(`base-1-part-0${n}.json.gz.enc`, { v: 1, type: "base", base: 1, part: n, parts: 2, seq: 5, pre: PRE, img: IMG, titles }, { titles: titles.length }));
+  rel.setIndex({ schema: 1, head: 5, base: { id: 1, seq: 5, parts }, chunks: [], oldest: 5, home: rel.put("home.json.gz.enc", doc([{ r: 1, ids: ["1", "2", "3", "4"] }])) });
+  const { kino } = createKino(manifest, { fetchImpl: rel.fetchImpl, storageFile: join(dir, `s-${randomBytes(4).toString("hex")}.json`) });
+  globalThis.kino = { ...kino, secret: () => key };
+  await ensureFresh({ force: true, key });
+  for (let n = 0; n < 20 && !status().usable; n++) {
+    assert.equal(rel.fetches["home.json.gz.enc"], undefined, "not while nothing can be drawn");
+    await step({ key, budgetMs: 1 });
+  }
+  assert.equal(rel.fetches["home.json.gz.enc"], 1, "in the step that made the catalog usable");
+  for (let n = 0; n < 20 && !status().ready; n++) await step({ key });
+  await ensureFresh({ key });
+  assert.equal(rel.fetches["home.json.gz.enc"], 1, "and once");
+  assert.deepEqual(stored(globalThis.kino).rows, [{ r: 1, ids: ["1", "2", "3", "4"] }]);
 });

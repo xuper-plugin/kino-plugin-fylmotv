@@ -289,7 +289,7 @@ test("famili's Home: a new install opens on it at once, the catalog imports behi
   assert.match(wait.toast.text, /La búsqueda se activa al terminar/);
   // a title of the Home not imported yet says so
   const { details } = await import("../src/plugin.js");
-  await assert.rejects(details("m:101"), (e) => e.code === "unavailable" && /todavía se está importando/.test(e.userMessage));
+  await assert.rejects(details("m:999999"), (e) => e.code === "unavailable" && /todavía se está importando/.test(e.userMessage));
   let last;
   for (let n = 0; n < 80 && state.catchUp; n++) {
     last = await screenEvent(ev("catchUp", state));
