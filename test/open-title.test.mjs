@@ -155,3 +155,11 @@ test("no new copy and no download starts when the time left cannot cover it (res
   assert.equal(urls.length, 2, "a third copy could end after 20 s");
   assert.equal(hits.length, 0, "2 s left: the forced read (4 s) does not start");
 });
+
+test("prepare does nothing (no request) for live, radio, 4K and colección refs: they are not catalog titles", async () => {
+  const { hits } = setup({});
+  for (const ref of ["tv:pluto:abc", "tv:direct:https://x.test/a.m3u8", "tv:public8934:12", "radio:77", "4k:https://greenmotors.club/?id=abc", "col:favoritos", "colecciones", "m:", "e:1:2"]) {
+    assert.equal(await prepare(ref), undefined, ref);
+  }
+  assert.equal(hits.length, 0, "no title file is asked for");
+});
