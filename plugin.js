@@ -1830,6 +1830,13 @@ async function ensureMundos() {
 }
 var findWorld = (id) => (readMundos()?.worlds || []).find((w) => w.id === id) || null;
 var findDay = (id) => (readMundos()?.daily || []).find((c) => c.id === id) || null;
+function mundosItem(ref) {
+  const m = readMundos();
+  if (!m) return null;
+  const lists = [m.fresh.map((f) => f.card), ...m.worlds.flatMap((w) => w.rows.map((r) => r.items)), ...m.daily.map((c) => c.items)];
+  for (const l of lists) for (const c of l) if (c.ref === ref) return c;
+  return null;
+}
 function dayOf(data, now = /* @__PURE__ */ new Date()) {
   const l = data && data.daily;
   return l && l.length ? l[Math.floor((now.getTime() - now.getTimezoneOffset() * 6e4) / 864e5) % l.length] : null;
@@ -1874,6 +1881,7 @@ function heroItems(m, data) {
 }
 var HERO_W = 412;
 var HERO_H2 = 364;
+var PHONE = { fill: true, alignSelf: "center", maxWidth: { medium: 480, expanded: 480 } };
 function hero(slides) {
   const n = slides.length;
   const page = (s, i) => {
@@ -1907,8 +1915,8 @@ function hero(slides) {
       ] }
     ] };
   };
-  if (n === 1) return page(slides[0], 0);
-  return { type: "Stack", key: "wHero", fill: true, children: [
+  if (n === 1) return { ...page(slides[0], 0), ...PHONE };
+  return { type: "Stack", key: "wHero", ...PHONE, children: [
     img("wHeroBox", GLOW, "", HERO_W, HERO_H2),
     { type: "PageView", key: "wPages" + n, autoPlayMs: 6e3, positioned: { top: 0, left: 0, right: 0, bottom: 0 }, children: slides.map(page) }
   ] };
@@ -1946,7 +1954,7 @@ function mosaic(worlds) {
   const H = y - GAP;
   return { type: "Column", key: "wMosaic", gap: 12, children: [
     { type: "Text", key: "wMosaicT", style: "h3", bold: true, ...twin5("\xBFA qu\xE9 mundo entramos hoy?", "Which world today?") },
-    { type: "Stack", key: "wTiles", fill: true, children: [
+    { type: "Stack", key: "wTiles", ...PHONE, children: [
       img("wTilesBox", CLEAR, "", FULL, H),
       ...spots.map(([w, x, top, width, height, opts]) => tile(w, place(x, top, width, height, FULL, H), width, height, opts))
     ] }
@@ -1959,7 +1967,7 @@ function daily(c, ok) {
   ] });
   return { type: "Column", key: "wDaily", gap: 12, children: [
     { type: "Text", key: "wDayT", style: "h3", bold: true, ...twin5("Colecci\xF3n del d\xEDa: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
-    { type: "Stack", key: "wDayBox", fill: true, children: [
+    { type: "Stack", key: "wDayBox", ...PHONE, children: [
       img("wDayH", CLEAR, "", FULL, 286),
       img("wDayBg", c.backdrop, c.title, FULL, 170, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0 } }),
       {
@@ -2037,7 +2045,7 @@ function worldView(ctx) {
     ] } });
   }
   const ok = shown();
-  const head2 = { type: "Stack", key: "wTop", fill: true, children: [
+  const head2 = { type: "Stack", key: "wTop", ...PHONE, children: [
     img("wTopImg", w.backdrop, w.title, 412, 220),
     img("wTopShade", SHADE, "", 412, 220, { positioned: FILL2 }),
     { type: "Column", key: "wTopText", positioned: { left: sp(16 + c.insets.left), right: 16, bottom: 12 }, children: [
@@ -4276,10 +4284,12 @@ function readHome2() {
   return memo;
 }
 function preItem(ref) {
-  const d = /^[ms]:[^:]+$/.test(String(ref || "")) ? readHome2() : null;
-  if (!d) return null;
-  for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
-  return d.fresh.find((c) => c && c.ref === ref) || null;
+  if (!/^[ms]:[^:]+$/.test(String(ref || ""))) return null;
+  const d = readHome2();
+  if (d) {
+    for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
+  }
+  return d && d.fresh.find((c) => c && c.ref === ref) || mundosItem(ref);
 }
 function homeStale() {
   const d = readHome2();
@@ -5380,16 +5390,25 @@ async function screenEvent(ev) {
       case HOME_TICK: {
         const st = ev && ev.state || {};
         const w = {};
+        let worlds = null;
         if (ev.device !== "tv" && !st.worldsTried && mundosStale()) {
-          await ensureMundos();
+          worlds = ensureMundos();
           w.worldsTried = true;
-          if (!st.homeLoad && !st.homeLogo && readHome2() && !homeStale()) return { state: w };
+          if (!st.homeLoad && !st.homeLogo && readHome2() && !homeStale()) {
+            await worlds;
+            return { state: w };
+          }
         }
-        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome2() && !homeStale()) return { state: { ...w, homeLogo: await learnLogos() } };
+        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome2() && !homeStale()) {
+          const homeLogo = await learnLogos();
+          await worlds;
+          return { state: { ...w, homeLogo } };
+        }
         try {
           await ensureLivePreview();
           await ensureColecciones();
           await loadHome();
+          await worlds;
           return { state: { ...w, homeLoad: false, homeFailed: false, homeLogo: logosWanted() } };
         } catch (e) {
           try {

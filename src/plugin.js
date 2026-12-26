@@ -984,17 +984,18 @@ export async function screenEvent(ev) {
       case "close_screen":
         return { close: true };
       case HOME_TICK: {
-        // mundos.json.gz: the screen already drew the stored copy; a tick that was only for it ends here
+        // mundos.json.gz comes in beside the home, never before it; a tick that was only for it ends here
         const st = (ev && ev.state) || {};
         const w = {};
+        let worlds = null;
         if (ev.device !== "tv" && !st.worldsTried && mundosStale()) {
-          await ensureMundos();
+          worlds = ensureMundos();
           w.worldsTried = true;
-          if (!st.homeLoad && !st.homeLogo && readHome() && !homeStale()) return { state: w };
+          if (!st.homeLoad && !st.homeLogo && readHome() && !homeStale()) { await worlds; return { state: w }; }
         }
         // a tick with nothing to load only learns logos from TMDB (a few per tick)
-        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome() && !homeStale()) return { state: { ...w, homeLogo: await learnLogos() } };
-        try { await ensureLivePreview(); await ensureColecciones(); await loadHome(); return { state: { ...w, homeLoad: false, homeFailed: false, homeLogo: logosWanted() } }; } catch (e) {
+        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome() && !homeStale()) { const homeLogo = await learnLogos(); await worlds; return { state: { ...w, homeLogo } }; }
+        try { await ensureLivePreview(); await ensureColecciones(); await loadHome(); await worlds; return { state: { ...w, homeLoad: false, homeFailed: false, homeLogo: logosWanted() } }; } catch (e) {
           try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
           return { state: { ...w, homeLoad: false, homeFailed: true } };
         }

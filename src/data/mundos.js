@@ -72,6 +72,14 @@ export async function ensureMundos() {
 }
 export const findWorld = (id) => (readMundos()?.worlds || []).find((w) => w.id === id) || null;
 export const findDay = (id) => (readMundos()?.daily || []).find((c) => c.id === id) || null;
+/** The card with this ref in what is kept, or null. */
+export function mundosItem(ref) {
+  const m = readMundos();
+  if (!m) return null;
+  const lists = [m.fresh.map((f) => f.card), ...m.worlds.flatMap((w) => w.rows.map((r) => r.items)), ...m.daily.map((c) => c.items)];
+  for (const l of lists) for (const c of l) if (c.ref === ref) return c;
+  return null;
+}
 /** The collection of the local day: daily[floor(local days since 1970) % daily.length]. */
 export function dayOf(data, now = new Date()) {
   const l = data && data.daily;

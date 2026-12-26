@@ -4,6 +4,7 @@
 import { fetchRelease } from "../catalog/release.js";
 import { CATS, merge, langsOf } from "../catalog/lists.js";
 import { status } from "../catalog/sync.js";
+import { mundosItem } from "./mundos.js";
 import { makeMetaCache } from "../std/metaCache.js";
 import { isCat, nameOf, codesOf } from "../genres.js";
 import {
@@ -44,12 +45,12 @@ export function readHome() {
   return memo;
 }
 
-/** The card of [ref] ("m:<id>" / "s:<id>") in the kept Home (its rows and fresh), or null: a title the catalog may not have yet. */
+/** The card of [ref] ("m:<id>" / "s:<id>") in the kept Home (its rows and fresh) or in "Los mundos", or null: a title the catalog may not have yet. */
 export function preItem(ref) {
-  const d = /^[ms]:[^:]+$/.test(String(ref || "")) ? readHome() : null;
-  if (!d) return null;
-  for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
-  return d.fresh.find((c) => c && c.ref === ref) || null;
+  if (!/^[ms]:[^:]+$/.test(String(ref || ""))) return null;
+  const d = readHome();
+  if (d) for (const r of d.rows) for (const c of r.items || []) if (c && c.ref === ref) return c;
+  return (d && d.fresh.find((c) => c && c.ref === ref)) || mundosItem(ref);
 }
 
 /**

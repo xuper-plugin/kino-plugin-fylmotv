@@ -41,6 +41,8 @@ export function heroItems(m, data) {
 }
 
 const HERO_W = 412, HERO_H = 364; // the drawing's
+/** The drawing is a phone's and grows with its width: on a tablet, or a phone on its side, it stays a phone wide, in the middle. */
+const PHONE = { fill: true, alignSelf: "center", maxWidth: { medium: 480, expanded: 480 } };
 /**
  * The hero: a page a title, each drawing the whole picture (its poster in the middle, the one before and the one after peeking at
  * the sides, its label and name), so it is centred on any phone. Kino's own peeking pages (viewportFraction) are not: it takes the
@@ -65,9 +67,9 @@ function hero(slides) {
       ] },
     ] };
   };
-  if (n === 1) return page(slides[0], 0);
+  if (n === 1) return { ...page(slides[0], 0), ...PHONE };
   // the pager's place is one page high: Kino's dots fall past it
-  return { type: "Stack", key: "wHero", fill: true, children: [img("wHeroBox", GLOW, "", HERO_W, HERO_H),
+  return { type: "Stack", key: "wHero", ...PHONE, children: [img("wHeroBox", GLOW, "", HERO_W, HERO_H),
     { type: "PageView", key: "wPages" + n, autoPlayMs: 6000, positioned: { top: 0, left: 0, right: 0, bottom: 0 }, children: slides.map(page) }] };
 }
 
@@ -102,7 +104,7 @@ function mosaic(worlds) {
   const H = y - GAP;
   return { type: "Column", key: "wMosaic", gap: 12, children: [
     { type: "Text", key: "wMosaicT", style: "h3", bold: true, ...twin("¿A qué mundo entramos hoy?", "Which world today?") },
-    { type: "Stack", key: "wTiles", fill: true, children: [img("wTilesBox", CLEAR, "", FULL, H),
+    { type: "Stack", key: "wTiles", ...PHONE, children: [img("wTilesBox", CLEAR, "", FULL, H),
       ...spots.map(([w, x, top, width, height, opts]) => tile(w, place(x, top, width, height, FULL, H), width, height, opts))] }] };
 }
 
@@ -113,7 +115,7 @@ function daily(c, ok) {
     img("wDayImg-" + t.id, t.poster, t.title, 2, 3, { h: 160, radius: "medium" })] });
   return { type: "Column", key: "wDaily", gap: 12, children: [
     { type: "Text", key: "wDayT", style: "h3", bold: true, ...twin("Colección del día: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
-    { type: "Stack", key: "wDayBox", fill: true, children: [
+    { type: "Stack", key: "wDayBox", ...PHONE, children: [
       img("wDayH", CLEAR, "", FULL, 286),
       img("wDayBg", c.backdrop, c.title, FULL, 170, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0 } }),
       { type: "SingleChildScrollView", key: "wDayRow", direction: "horizontal", gap: 8, padding: { start: 12, end: 12 }, positioned: { top: pct(112 / 286), left: 0, right: 0 },
@@ -179,7 +181,7 @@ export function worldView(ctx) {
       { type: "Text", key: "wMissT", color: "muted", ...twin("No encontramos esta colección.", "We could not find this collection.") }] } });
   }
   const ok = shown();
-  const head = { type: "Stack", key: "wTop", fill: true, children: [
+  const head = { type: "Stack", key: "wTop", ...PHONE, children: [
     img("wTopImg", w.backdrop, w.title, 412, 220),
     img("wTopShade", SHADE, "", 412, 220, { positioned: FILL }),
     { type: "Column", key: "wTopText", positioned: { left: sp(16 + c.insets.left), right: 16, bottom: 12 }, children: [

@@ -15,6 +15,7 @@ globalThis.kino = {
   log() {}, storage: { get: (k) => store.get(k) ?? null, set: (k, v) => store.set(k, v) }, config: { get: () => null },
 };
 const { cleanMundos, readMundos, ensureMundos, mundosStale, dayOf, clearMundos } = await import("../src/data/mundos.js");
+const { preItem } = await import("../src/data/home.js");
 const { heroItems, worldView } = await import("../src/ui/mundos.js");
 const { homeView } = await import("../src/ui/home.js");
 const { menuView } = await import("../src/ui/menu.js");
@@ -72,6 +73,13 @@ test("thresholds: short rows, worlds and collections go; bad cards and repeated 
   assert.deepEqual(m.fresh.map((f) => f.card.id), ["m1"]);
   assert.equal(m.worlds[0].rows[0].items[0].year, "2026", "text: Kino drops a numeric year");
   assert.equal(cleanMundos({ v: 1, tv: [] }), null);
+});
+
+test("a title of a world opens while the catalog has not got it yet", async () => {
+  reset(); file = full(); await ensureMundos();
+  const c = readMundos().worlds[0].rows[0].items[0];
+  assert.equal(preItem(c.ref).title, c.title);
+  assert.equal(preItem("m:none"), null);
 });
 
 test("the day's collection turns with the local day", () => {
