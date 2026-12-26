@@ -1,11 +1,15 @@
 // famili: the "Colecciones" (franchises) of fylmotv, mapped to the MIRROR catalog (megavideo's release), so every title in them plays.
 //   node scripts/gen-colecciones.mjs <out colecciones.json.gz> <catalog key file (hex)> <tmdb key file>
-// Reads index-v2.json, decrypts each base part (AES-256-GCM, iv per part, the tag is the last 16 bytes, gzip inside) and keeps
-// tmdb -> catalog title; then each franchise (a TMDB collection, a company or a fixed list) keeps the members the catalog has.
+// Reads index-v2.json, decrypts each base part and then each chunk (AES-256-GCM, iv per file, the tag is the last 16 bytes, gzip
+// inside; a chunk's upserts replace, its removes drop) and keeps tmdb -> catalog title; then each franchise (a TMDB collection, a
+// company or a fixed list) keeps the members the catalog has. The TMDB lists go through famili's central base (~/tmdb-db,
+// tmdb_list: kept 7 days, each request after the shared rate slot); without it, TMDB is asked directly as before.
 // Output: { v:1, at, collections:[{ id, title, titleEn, poster, items:[{ id, ref, title, kind, poster, year }] }] }.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createDecipheriv } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
+import os from "node:os";
+import path from "node:path";
 
 const INDEX = "https://github.com/xuper-plugin/kino-plugin-megavideo/releases/download/catalog/index-v2.json";
 const IMG = "https://image.tmdb.org/t/p/w342";
@@ -31,6 +35,12 @@ export const FRANCHISES = [
 
 const json = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); };
 const bytes = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`${r.status} ${url}`); return Buffer.from(await r.arrayBuffer()); };
+const TDB_MODULE = path.join(os.homedir(), "tmdb-db", "tmdb-db.mjs");
+const LIST_DAYS = 7; // a franchise's TMDB list is asked again after this
+/** famili's central TMDB base ({ t, db }), or null when it is not there. */
+export async function loadCentral(file) {
+  try { const t = await import(TDB_MODULE); return { t, db: t.open(file || t.DB_FILE) }; } catch { return null; }
+}
 const poster = (p) => (typeof p === "string" && p ? (p.startsWith("/") ? IMG + p : p) : undefined);
 
 /** One base part -> its upsert records (decrypt, then gunzip, then JSON). */
@@ -54,9 +64,20 @@ export function cardsByTmdb(records) {
   return by;
 }
 
-async function members(f, tmdb) {
-  const q = (path, params = {}) => json(`https://api.themoviedb.org/3/${path}?${new URLSearchParams({ api_key: tmdb, language: "es-MX", ...params })}`);
+/** The key of a franchise's TMDB list in the base: what TMDB is asked, not the franchise, so another generator may share it. */
+export const listKey = (f) => (f.company ? `company-movies:${f.company}` : `collection:${f.collection}`);
+
+async function members(f, tmdb, C) {
   if (f.list) return { poster: undefined, parts: f.list };
+  if (!C) return membersFromTmdb(f, tmdb, null);
+  return (await C.t.cachedList(C.db, listKey(f), () => membersFromTmdb(f, tmdb, C), { maxAgeDays: LIST_DAYS })).doc;
+}
+
+async function membersFromTmdb(f, tmdb, C) {
+  const q = async (path, params = {}) => {
+    if (C) await C.t.slot(C.db); // one request every 260 ms for every generator on famili
+    return json(`https://api.themoviedb.org/3/${path}?${new URLSearchParams({ api_key: tmdb, language: "es-MX", ...params })}`);
+  };
   if (f.company) {
     const parts = [];
     for (let page = 1; page <= 5; page++) {
@@ -72,20 +93,30 @@ async function members(f, tmdb) {
   return { poster: poster(c.poster_path), parts: (c.parts || []).map((m) => ({ kind: "m", tmdb: m.id, date: m.release_date })).sort((a, b) => String(a.date).localeCompare(String(b.date))) };
 }
 
-export async function buildColecciones({ keyHex, tmdb, log = () => {} }) {
+export async function buildColecciones({ keyHex, tmdb, central = null, log = () => {} }) {
   const ix = await json(INDEX);
-  const records = [];
+  const records = new Map(); // id -> record: the base's in its order, a chunk's upsert in place, a new one at the end
   for (const p of ix.base.parts) {
     const doc = openPart(await bytes(p.url), keyHex, p.iv);
-    records.push(...(doc.upsert || []));
+    for (const r of doc.upsert || []) if (r && typeof r.id === "string") records.set(r.id, r);
     log(`part ${p.name}: ${(doc.upsert || []).length} records`);
   }
-  const by = cardsByTmdb(records);
+  // the chunks after the base, as the plugin's sync takes them: to past the seq reached, by from then to (older ones stay listed)
+  let seq = Number(ix.base.seq) || 0;
+  for (const c of [...(ix.chunks || [])].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    if (!(Number(c.to) > seq)) continue;
+    seq = Math.max(seq, Number(c.to));
+    const doc = openPart(await bytes(c.url), keyHex, c.iv);
+    for (const id of doc.remove || []) records.delete(id);
+    for (const r of doc.upsert || []) if (r && typeof r.id === "string") records.set(r.id, r);
+    log(`chunk ${c.name}: ${(doc.upsert || []).length} upserts, ${(doc.remove || []).length} removes`);
+  }
+  const by = cardsByTmdb(records.values());
   log(`catalog: ${by.m.size} movies, ${by.s.size} series with a TMDB id`);
   const collections = [];
   for (const f of FRANCHISES) {
     let m;
-    try { m = await members(f, tmdb); } catch (e) { log(`${f.id}: ${e.message}`); continue; }
+    try { m = await members(f, tmdb, central); } catch (e) { log(`${f.id}: ${e.message}`); continue; }
     const seen = new Set();
     const items = m.parts.map((p) => by[p.kind].get(p.tmdb)).filter((c) => c && !seen.has(c.ref) && seen.add(c.ref));
     log(`${f.id}: ${items.length} of ${m.parts.length} in the catalog`);
@@ -98,7 +129,9 @@ export async function buildColecciones({ keyHex, tmdb, log = () => {} }) {
 if (process.argv[1] && process.argv[1].endsWith("gen-colecciones.mjs")) {
   const [out, keyFile, tmdbFile] = process.argv.slice(2);
   if (!out || !keyFile || !tmdbFile) { console.error("usage: node scripts/gen-colecciones.mjs <out.json.gz> <catalog key file> <tmdb key file>"); process.exit(2); }
-  const doc = await buildColecciones({ keyHex: readFileSync(keyFile, "utf8").trim(), tmdb: readFileSync(tmdbFile, "utf8").trim(), log: (s) => console.log(s) });
+  const central = await loadCentral();
+  console.log(central ? "TMDB lists through the central base" : "no central base: TMDB asked directly");
+  const doc = await buildColecciones({ keyHex: readFileSync(keyFile, "utf8").trim(), tmdb: readFileSync(tmdbFile, "utf8").trim(), central, log: (s) => console.log(s) });
   writeFileSync(out, gzipSync(JSON.stringify(doc)));
   console.log(`colecciones: ${doc.collections.length} -> ${out}`);
 }
