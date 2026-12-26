@@ -2,6 +2,7 @@
 // no network). Shape: { v:1, at, fresh:[{ world, card, badge? }], worlds:[{ id, title, titleEn, sub?, subEn?, poster?, backdrop,
 // rows:[{ id, title, titleEn, items }] }], daily:[{ id, title, titleEn, backdrop, items }] }.
 import { fetchRelease } from "../catalog/release.js";
+import { yearOf } from "./rows.js";
 
 const URL = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/mundos.json.gz";
 const STALE_MS = 6 * 3600 * 1000;
@@ -11,9 +12,9 @@ let mem = null;
 const str = (v) => (typeof v === "string" && v ? v : undefined);
 const card = (c) => {
   if (!c || !/^[ms][^:]+$/.test(c.id) || !/^[ms]:.+$/.test(c.ref) || !str(c.title) || !str(c.poster)) return null;
-  const year = Math.trunc(Number(c.year));
+  const year = yearOf(c.year); // text: Kino drops a numeric year
   return { id: c.id, ref: c.ref, title: c.title, kind: c.kind === "series" ? "series" : "movie", poster: c.poster,
-    ...(year > 0 ? { year } : {}), ...(str(c.backdrop) ? { backdrop: c.backdrop } : {}), ...(c.ids ? { ids: c.ids } : {}) };
+    ...(year ? { year } : {}), ...(str(c.backdrop) ? { backdrop: c.backdrop } : {}), ...(c.ids ? { ids: c.ids } : {}) };
 };
 const list = (v) => (Array.isArray(v) ? v : []);
 const items = (v) => list(v).map(card).filter(Boolean).slice(0, MAX_ITEMS);

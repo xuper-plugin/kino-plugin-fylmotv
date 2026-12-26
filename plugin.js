@@ -1752,14 +1752,14 @@ var mem3 = null;
 var str = (v) => typeof v === "string" && v ? v : void 0;
 var card3 = (c) => {
   if (!c || !/^[ms][^:]+$/.test(c.id) || !/^[ms]:.+$/.test(c.ref) || !str(c.title) || !str(c.poster)) return null;
-  const year = Math.trunc(Number(c.year));
+  const year = yearOf(c.year);
   return {
     id: c.id,
     ref: c.ref,
     title: c.title,
     kind: c.kind === "series" ? "series" : "movie",
     poster: c.poster,
-    ...year > 0 ? { year } : {},
+    ...year ? { year } : {},
     ...str(c.backdrop) ? { backdrop: c.backdrop } : {},
     ...c.ids ? { ids: c.ids } : {}
   };

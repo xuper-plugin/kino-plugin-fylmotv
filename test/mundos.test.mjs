@@ -70,7 +70,7 @@ test("thresholds: short rows, worlds and collections go; bad cards and repeated 
   assert.equal(m.worlds.find((w) => w.id === "ghibli").rows.length, 3);
   assert.equal(m.daily.length, 2);
   assert.deepEqual(m.fresh.map((f) => f.card.id), ["m1"]);
-  assert.equal(m.worlds[0].rows[0].items[0].year, 2026);
+  assert.equal(m.worlds[0].rows[0].items[0].year, "2026", "text: Kino drops a numeric year");
   assert.equal(cleanMundos({ v: 1, tv: [] }), null);
 });
 
