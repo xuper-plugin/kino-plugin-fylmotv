@@ -11,12 +11,12 @@ import { readColecciones } from "../data/colecciones.js";
 export const TOP_N = 10;
 
 /** The "Colecciones" block: a heading and a sideways scroll of tiles (the collection's poster, its name below); a tap opens "col.<id>". */
-function coleccionesNode(cols) {
+export function coleccionesNode(cols, [es, en] = ["Colecciones", "Collections"]) {
   const tile = (c) => ({ type: "Column", key: "col-" + slug(c.id), gap: 4, w: 120, onTap: "col." + slug(c.id), children: [
     { type: "Image", key: "colPoster-" + slug(c.id), url: c.poster, aspect: "2:3", fit: "cover", h: 160, radius: "medium", alt: c.title, altEn: c.titleEn || c.title },
     { type: "Text", key: "colName-" + slug(c.id), style: "caption", maxLines: 2, ...twin(c.title, c.titleEn || c.title) }] });
   return { type: "Column", key: "colecciones", gap: 8, children: [
-    heading("coleccionesTitle", "Colecciones", "Collections"),
+    heading("coleccionesTitle", es, en),
     { type: "SingleChildScrollView", key: "coleccionesRow", direction: "horizontal", gap: 12, children: cols.map(tile) }] };
 }
 const MOODS = [[13, "Para reír", "To laugh"], [10, "Adrenalina", "Adrenaline"], [19, "Miedo", "Fear"], [22, "Romance", "Romance"],

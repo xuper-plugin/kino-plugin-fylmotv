@@ -5,6 +5,8 @@ import { shell, snap, sp, navChips } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
 import { homeRows } from "./rows.js";
 import { LOGO } from "../logo.js";
+import { readMundos, mundosStale } from "../data/mundos.js";
+import { worldsBody } from "./mundos.js";
 
 export const PIN_YES = "pinYes";
 export const PIN_NO = "pinNo";
@@ -93,7 +95,12 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
   // A padding is on Kino's spacing scale (at most 48 dp): the rows clear a side inset of up to 48 dp, with the 16 dp margin only up
   // to 32 (more than 48 dp is not a cutout any phone reports; the hero's text is positioned, so it clears whatever the inset is).
   const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
-  const slides = data ? heroSlides(data, kind) : [];
+  const tv = !!(ctx && ctx.device === "tv");
+  const inicio = section === "home" && !tv;
+  // mundos.json.gz is asked for by the load timer too, once per screen, when the copy is old or missing
+  const ask = inicio && !state.worldsTried && !state.homeFailed && mundosStale();
+  const worlds = inicio ? readMundos() : null;
+  const slides = data && !worlds ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
   const rows = [...importingRows(state), ...(data ? homeRows(data, kind, { live: section === "home" })
@@ -105,5 +112,9 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
     { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...(section === "home" && data && askPin(ctx) ? [pinInvite()] : []), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
-  return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });
+  const root = sectionRoot(state, section, (!data && !failed) || ask);
+  if (!worlds) return shell(ctx, { section, body, root, inset: false });
+  const invite = data && askPin(ctx) && !ask ? [pinInvite()] : [];
+  const tail = data ? [] : failed ? rows.slice(-1) : [railSkeleton(1)];
+  return shell(ctx, { section, body: worldsBody(ctx, worlds, data, { top: [...invite, ...importingRows(state)], tail }), root, inset: false, bare: true });
 }

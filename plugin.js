@@ -9,7 +9,7 @@ var TITLE_HOSTS = [ROUTER];
 function fail(code, message) {
   return Object.assign(new Error(message || code), { code });
 }
-var DATA_FILES = /^(index(-v2)?\.json|home-[0-9a-f]{6,64}\.json\.gz\.enc|home-screen\.json\.gz|colecciones\.json\.gz|live-[a-z]+\.json\.gz)$/;
+var DATA_FILES = /^(index(-v2)?\.json|home-[0-9a-f]{6,64}\.json\.gz\.enc|home-screen\.json\.gz|colecciones\.json\.gz|mundos\.json\.gz|live-[a-z]+\.json\.gz)$/;
 var RAW_TIMEOUT_MS = 3e3;
 function rawOf(url) {
   const m = /^https:\/\/github\.com\/xuper-plugin\/([A-Za-z0-9._-]+)\/releases\/download\/[^/]+\/([^/?#]+)$/.exec(String(url));
@@ -184,15 +184,15 @@ var HOME_IDS = 40;
 var HOME_MAX_BYTES = 5e4;
 function cleanHome(doc) {
   if (!doc || doc.v !== 1 || !Array.isArray(doc.rows)) return null;
-  const rows = [];
+  const rows2 = [];
   for (const row of doc.rows) {
     const r = Number(row && row.r);
-    if (!Number.isInteger(r) || r < 1 || r > HOME_ROWS || !Array.isArray(row.ids) || rows.some((x) => x.r === r)) continue;
+    if (!Number.isInteger(r) || r < 1 || r > HOME_ROWS || !Array.isArray(row.ids) || rows2.some((x) => x.r === r)) continue;
     const ids = [...new Set(row.ids.map(String).filter((i) => /^[^:\s]{1,100}$/.test(i)))].slice(0, HOME_IDS);
-    if (ids.length) rows.push({ r, ids });
+    if (ids.length) rows2.push({ r, ids });
   }
-  while (rows.length && JSON.stringify(rows).length > HOME_MAX_BYTES) rows[rows.length - 1].ids.length > 1 ? rows[rows.length - 1].ids.pop() : rows.pop();
-  return rows;
+  while (rows2.length && JSON.stringify(rows2).length > HOME_MAX_BYTES) rows2[rows2.length - 1].ids.length > 1 ? rows2[rows2.length - 1].ids.pop() : rows2.pop();
+  return rows2;
 }
 var LOGOS_MAX = 3e3;
 function cleanLogos(doc) {
@@ -409,8 +409,8 @@ async function readHome(ix, key, deadline = 0) {
       doc = openFile(h, { body }, { key });
     } catch {
     }
-    const rows = doc ? cleanHome(doc) : null;
-    if (rows) sSet(K.home, JSON.stringify({ sha: h.sha256, at: Number(doc.at) || Date.now(), rows, logos: cleanLogos(doc) }));
+    const rows2 = doc ? cleanHome(doc) : null;
+    if (rows2) sSet(K.home, JSON.stringify({ sha: h.sha256, at: Number(doc.at) || Date.now(), rows: rows2, logos: cleanLogos(doc) }));
     else sSet(K.home, JSON.stringify({ sha: h.sha256, at: have && have.at ? have.at : Date.now(), rows: have && Array.isArray(have.rows) ? have.rows : [], logos: have && have.logos ? have.logos : {} }));
     sDel(K.homeTry);
   } catch {
@@ -476,10 +476,10 @@ function applySummary(summary) {
 function unhide(ids) {
   if (!ids.length) return;
   try {
-    const list2 = parse(sGet("noCopy"), []);
-    if (!Array.isArray(list2)) return;
-    const kept = list2.filter((x) => !(Array.isArray(x) && ids.includes(String(x[0]))));
-    if (kept.length !== list2.length) sSet("noCopy", JSON.stringify(kept));
+    const list3 = parse(sGet("noCopy"), []);
+    if (!Array.isArray(list3)) return;
+    const kept = list3.filter((x) => !(Array.isArray(x) && ids.includes(String(x[0]))));
+    if (kept.length !== list3.length) sSet("noCopy", JSON.stringify(kept));
   } catch {
   }
 }
@@ -912,9 +912,9 @@ function ensureTitle(id, opts = {}) {
 }
 var num = (x) => Number.isFinite(x) ? x : 0;
 async function local(id) {
-  const rows = await kino.catalog.get([`t:${id}`, `v:${id}:0`, `e:${id}:0`]);
-  const t2 = rows.find((r) => r.id === `t:${id}`) || null;
-  const b0 = rows.find((r) => r.id !== `t:${id}`) || null;
+  const rows2 = await kino.catalog.get([`t:${id}`, `v:${id}:0`, `e:${id}:0`]);
+  const t2 = rows2.find((r) => r.id === `t:${id}`) || null;
+  const b0 = rows2.find((r) => r.id !== `t:${id}`) || null;
   const sv = b0 && b0.data && b0.data.sv;
   return { t: t2, have: !!b0, sv: typeof sv === "number" ? sv : null, fresh: !!(t2 && typeof sv === "number" && num(t2.data && t2.data.sv) <= sv) };
 }
@@ -1011,15 +1011,15 @@ var dp = (v) => {
 };
 function caps(ctx) {
   const c = ctx && typeof ctx === "object" ? ctx : {};
-  const list2 = Array.isArray(c.caps) ? c.caps : [];
+  const list3 = Array.isArray(c.caps) ? c.caps : [];
   const i = c.insets && typeof c.insets === "object" ? c.insets : {};
   return {
-    immersive: list2.includes("immersive"),
-    focusDetails: list2.includes("focusDetails"),
-    searchHere: list2.includes("searchHere"),
-    focusLogo: list2.includes("focusLogo"),
-    steadyTimers: list2.includes("steadyTimers"),
-    lifecycle: list2.includes("lifecycle"),
+    immersive: list3.includes("immersive"),
+    focusDetails: list3.includes("focusDetails"),
+    searchHere: list3.includes("searchHere"),
+    focusLogo: list3.includes("focusLogo"),
+    steadyTimers: list3.includes("steadyTimers"),
+    lifecycle: list3.includes("lifecycle"),
     insets: { top: dp(i.top), bottom: dp(i.bottom), left: dp(i.left), right: dp(i.right) }
   };
 }
@@ -1081,7 +1081,7 @@ var navSection = (name) => {
   const m = typeof name === "string" ? NAV_RE.exec(name) : null;
   return m ? m[1] : null;
 };
-var isSection = (id) => id === "menu" || id === "col" || id !== "explore" && SECTIONS.some((s) => s.id === id);
+var isSection = (id) => id === "menu" || id === "col" || id === "world" || id !== "explore" && SECTIONS.some((s) => s.id === id);
 var searchGo = (c) => {
   let ready2 = true;
   try {
@@ -1143,6 +1143,21 @@ function refreshHolder(top, right) {
     children: [refreshButton()]
   };
 }
+function worldsHeader(ctx) {
+  const c = caps(ctx);
+  const word = (key, text, extra = {}) => ({ type: "Text", key, style: "h5", bold: true, text, textEn: text, ...extra });
+  return { type: "Column", key: "wBar", children: [
+    { type: "Spacer", key: "wBarTop", h: snap(c.insets.top) },
+    { type: "Row", key: "wBarRow", crossAxisAlignment: "center", padding: { top: 16, bottom: 12, start: sp(16 + c.insets.left), end: sp(c.insets.right) }, children: [
+      word("wBarName", "FYLMO"),
+      word("wBarTv", "TV", { color: "primary" }),
+      { type: "Spacer", key: "wBarGap", flex: 1 },
+      iconButton("searchButton", "search", "Buscar", "Search", searchGo(c)),
+      iconButton("menuButton", "more_vert", "Men\xFA", "Menu", "nav.menu"),
+      { type: "SizedBox", key: "wBarClose", w: SIZES.find((x) => x >= SEARCH_RIGHT) }
+    ] }
+  ] };
+}
 function tvNav(section2, SEARCH) {
   const s = (id) => SECTIONS.find((x) => x.id === id);
   const tab = (id) => ({ value: id, ...twin(s(id).label, s(id).labelEn, "label") });
@@ -1155,7 +1170,7 @@ function tvNav(section2, SEARCH) {
     iconButton("nav-refresh", "refresh", "Recargar", "Reload", "refreshCatalog")
   ] };
 }
-function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back = [], leading } = {}) {
+function shell(ctx, { section: section2 = "home", body, root = {}, inset = true, back = [], leading, bare = false } = {}) {
   const c = caps(ctx);
   const SEARCH = searchGo(c);
   const tv = ctx && ctx.device === "tv";
@@ -1164,12 +1179,12 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
   const top = insets.top + PILL_TOP;
   const fill2 = { top: 0, left: 0, right: 0, bottom: 0 };
   if (c.immersive || tv && !inset) {
-    const head = tv ? PILL_TOP + 56 : top + PILL_H + PILL_TOP;
+    const head2 = tv ? PILL_TOP + 56 : top + PILL_H + PILL_TOP;
     const content = inset ? [{ type: "Column", key: "cineBody", positioned: fill2, children: [
-      { type: "Spacer", key: "cineTop", h: snap(head) },
+      { type: "Spacer", key: "cineTop", h: snap(head2) },
       { type: "Column", key: "cineContent", flex: 1, padding: { start: sp(insets.left), end: sp(insets.right), bottom: sp(insets.bottom) }, children: nodes }
     ] }] : nodes;
-    const floating = tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
+    const floating = bare ? [] : tv ? [{ ...tvNav(section2, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }] : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     const topScrim = tv ? [{ type: "Image", key: "tvScrimTop", url: scrimTop(), fit: "cover", alt: "", altEn: "", h: snap(140 + insets.top), positioned: { top: 0, left: 0, right: 0, height: snap(140 + insets.top) } }] : [];
     return { type: "Scaffold", ...c.immersive ? { immersive: true } : {}, ...root, body: { type: "Stack", key: "cine", children: [...back, ...topScrim, ...content, ...floating] } };
   }
@@ -1183,7 +1198,7 @@ function shell(ctx, { section: section2 = "home", body, root = {}, inset = true,
     divider: false,
     leading: { type: "IconButton", key: "close", icon: "arrow_back", ...twin("Atr\xE1s", "Back"), onPressed: leading || root.onBack || { go: { close: true } } },
     title: mark(32),
-    actions: [
+    actions: bare ? [iconButton("searchButton", "search", "Buscar", "Search", SEARCH), iconButton("menuButton", "more_vert", "Men\xFA", "Menu", "nav.menu")] : [
       refreshButton(),
       iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
       iconButton("settingsButton", "settings", "Ajustes", "Settings", "openSettings")
@@ -1214,12 +1229,12 @@ function lineOf(data, c) {
   };
 }
 function trendingOf(data, kind) {
-  const rows = data && Array.isArray(data.rows) ? data.rows : [];
+  const rows2 = data && Array.isArray(data.rows) ? data.rows : [];
   const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
   for (const id of [KIND_ROW[kind], "home.1"]) {
-    const row = id && rows.find((r) => r.id === id);
-    const items = row ? row.items.filter((c) => !want || c.kind === want) : [];
-    if (items.length) return items;
+    const row = id && rows2.find((r) => r.id === id);
+    const items2 = row ? row.items.filter((c) => !want || c.kind === want) : [];
+    if (items2.length) return items2;
   }
   return [];
 }
@@ -1252,10 +1267,10 @@ function heroSlides(data, kind) {
   }
   const want = kind === "m" ? "movie" : kind === "s" ? "series" : null;
   const withPic = (l) => l.filter((c) => c && c.backdrop);
-  let list2 = withPic(trendingOf(data, kind));
-  let curated = list2.length > 0;
-  if (!curated) list2 = withPic((data && Array.isArray(data.fresh) ? data.fresh : []).filter((c) => !want || c.kind === want));
-  return list2.slice(0, MAX_HERO).map((c, i) => {
+  let list3 = withPic(trendingOf(data, kind));
+  let curated = list3.length > 0;
+  if (!curated) list3 = withPic((data && Array.isArray(data.fresh) ? data.fresh : []).filter((c) => !want || c.kind === want));
+  return list3.slice(0, MAX_HERO).map((c, i) => {
     return {
       id: c.id,
       ref: c.ref,
@@ -1313,11 +1328,11 @@ function channelCard(ch, { w } = {}) {
     { type: "Text", key: k + "-name", style: "caption", maxLines: 2, ...twin3(ch.title, ch.title) }
   ] };
 }
-var channelGrid = (items, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items.map((c) => channelCard(c)) });
-var channelRail = (key, title, titleEn, items, more) => ({ type: "Column", key, gap: 8, children: [
+var channelGrid = (items2, cols) => ({ type: "GridView", key: "liveGrid", columns: cols, gap: 12, children: items2.map((c) => channelCard(c)) });
+var channelRail = (key, title, titleEn, items2, more) => ({ type: "Column", key, gap: 8, children: [
   { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin3(title, titleEn) },
   { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
-    ...items.map((c) => channelCard(c, { w: 120 })),
+    ...items2.map((c) => channelCard(c, { w: 120 })),
     ...more ? [{
       type: "Column",
       key: key + "-more",
@@ -1386,7 +1401,7 @@ async function ensureLivePreview() {
   return preview;
 }
 var readLivePreview = () => preview;
-var liveCards = (list2) => (Array.isArray(list2) ? list2 : []).map(card);
+var liveCards = (list3) => (Array.isArray(list3) ? list3 : []).map(card);
 
 // src/data/rows.js
 var isEs = () => !/^en/i.test(String(kino.lang || ""));
@@ -1518,10 +1533,10 @@ function noteSeen(p) {
   }
 }
 function seenSpec(hidden, kind, cats) {
-  const list2 = seenList().filter((x) => !hidden.has(x.id));
+  const list3 = seenList().filter((x) => !hidden.has(x.id));
   const badges = {};
-  for (const x of list2) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
-  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list2.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
+  for (const x of list3) if (x.kind === "s" && x.s != null && x.e != null) badges[x.id] = (isEs() ? "T" : "S") + `${x.s} \xB7 E${x.e}`;
+  return { id: "seen", title: "Seguir viendo", titleEn: "Continue watching", ids: list3.map((x) => x.id), only: kind || "", has: cats || null, min: 1, badges };
 }
 function latestBadge(m) {
   if (!m || m.k !== "s" || typeof m.e !== "string") return "";
@@ -1551,14 +1566,14 @@ async function dress(specs, candidates = []) {
     const m = byId.get(i);
     return !!m && (!spec.only || m.k === spec.only) && (!spec.has || codesOf(m.g).some((c) => spec.has.includes(c)));
   };
-  const rows = specs.map(({ ids, only, has, min, badges, badge: badge2, max, ...r }) => {
+  const rows2 = specs.map(({ ids, only, has, min, badges, badge: badge2, max, ...r }) => {
     const spec = { only, has };
-    const items = ids.filter((i) => fits(spec, i)).slice(0, max || HOME_ROW).map((i) => {
+    const items2 = ids.filter((i) => fits(spec, i)).slice(0, max || HOME_ROW).map((i) => {
       const m = byId.get(i);
       const b = badges && badges[i] ? badges[i] : badge2 ? badge2(m) : "";
       return b ? { ...card2(m), badges: [b] } : card2(m);
     });
-    return { ...r, items, need: min || 1 };
+    return { ...r, items: items2, need: min || 1 };
   }).filter((r) => r.items.length >= r.need).map(({ need, ...r }) => r);
   if (status().ready && !status().importing && byId.size > 0 && specs.some((s) => s.id === "seen")) {
     const seen = seenList();
@@ -1571,7 +1586,7 @@ async function dress(specs, candidates = []) {
     }
   }
   const slides = candidates.map((i) => byId.get(i)).filter((m) => m && m.b).slice(0, SLIDES).map(card2);
-  return { rows, slides, byId };
+  return { rows: rows2, slides, byId };
 }
 function slideIds(bucket, hidden) {
   const [o, r] = bucket;
@@ -1610,14 +1625,14 @@ async function enrichColeccion(col) {
 
 // src/ui/rows.js
 var TOP_N = 10;
-function coleccionesNode(cols) {
-  const tile = (c) => ({ type: "Column", key: "col-" + slug2(c.id), gap: 4, w: 120, onTap: "col." + slug2(c.id), children: [
+function coleccionesNode(cols, [es, en] = ["Colecciones", "Collections"]) {
+  const tile2 = (c) => ({ type: "Column", key: "col-" + slug2(c.id), gap: 4, w: 120, onTap: "col." + slug2(c.id), children: [
     { type: "Image", key: "colPoster-" + slug2(c.id), url: c.poster, aspect: "2:3", fit: "cover", h: 160, radius: "medium", alt: c.title, altEn: c.titleEn || c.title },
     { type: "Text", key: "colName-" + slug2(c.id), style: "caption", maxLines: 2, ...twin4(c.title, c.titleEn || c.title) }
   ] });
   return { type: "Column", key: "colecciones", gap: 8, children: [
-    heading("coleccionesTitle", "Colecciones", "Collections"),
-    { type: "SingleChildScrollView", key: "coleccionesRow", direction: "horizontal", gap: 12, children: cols.map(tile) }
+    heading("coleccionesTitle", es, en),
+    { type: "SingleChildScrollView", key: "coleccionesRow", direction: "horizontal", gap: 12, children: cols.map(tile2) }
   ] };
 }
 var MOODS = [
@@ -1633,16 +1648,16 @@ var twin4 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var slug2 = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
 var heading = (key, es, en) => ({ type: "Text", key, style: "h5", bold: true, ...twin4(es, en) });
 function top10(data, kind) {
-  const items = trendingOf(data, kind);
-  return items.length >= TOP_N ? items.slice(0, TOP_N) : [];
+  const items2 = trendingOf(data, kind);
+  return items2.length >= TOP_N ? items2.slice(0, TOP_N) : [];
 }
 var moodTiles = () => MOODS.map(([code, label2, labelEn]) => ({ label: label2, labelEn, code }));
-var railItems = (items, wide = false) => items;
+var railItems = (items2, wide = false) => items2;
 function railNode(row, { wide = false, focus } = {}) {
-  const items = railItems(row.items, wide);
+  const items2 = railItems(row.items, wide);
   const key = "rail-" + slug2(row.id);
   const titleEn = row.titleEn || row.title;
-  if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...row.ref ? { ref: row.ref } : {}, items };
+  if (!focus) return { type: "titleRail", key, title: row.title, titleEn, ...row.ref ? { ref: row.ref } : {}, items: items2 };
   const ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-fylmotv/main/assets/";
   const more = row.ref ? [{
     type: "titleCard",
@@ -1654,13 +1669,13 @@ function railNode(row, { wide = false, focus } = {}) {
   return { type: "Column", key, gap: 8, children: [
     { type: "Text", key: key + "-title", style: "h5", bold: true, ...twin4(row.title, titleEn) },
     { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
-      ...items.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
+      ...items2.map((it, i) => ({ type: "titleCard", key: `${key}-${it.id}`, item: it, size: wide ? "large" : "medium", focusData: focus(row.items[i]) })),
       ...more
     ] }
   ] };
 }
 var titleGo2 = (c) => ({ ref: c.ref, kind: c.kind, id: c.id, title: c.title });
-function top10Node(items, { h = 160, focus } = {}) {
+function top10Node(items2, { h = 160, focus } = {}) {
   const numH = snap(h * 0.75);
   const posterW = Math.round(h * 2 / 3);
   const cell = (c, i) => {
@@ -1673,11 +1688,11 @@ function top10Node(items, { h = 160, focus } = {}) {
   };
   return { type: "Column", key: "top10", gap: 8, children: [
     heading("top10Title", "Top 10 de la semana", "This week's Top 10"),
-    { type: "SingleChildScrollView", key: "top10Row", direction: "horizontal", gap: 16, children: items.map(cell) }
+    { type: "SingleChildScrollView", key: "top10Row", direction: "horizontal", gap: 16, children: items2.map(cell) }
   ] };
 }
 function moodsNode({ row = false } = {}) {
-  const tile = (m, i) => ({
+  const tile2 = (m, i) => ({
     type: "Column",
     key: "mood-" + m.code,
     ...row ? { w: 160 } : { fill: true },
@@ -1691,20 +1706,20 @@ function moodsNode({ row = false } = {}) {
   });
   return { type: "Column", key: "moods", gap: 8, children: [
     heading("moodsTitle", "\xBFQu\xE9 te provoca?", "What are you in the mood for?"),
-    row ? { type: "SingleChildScrollView", key: "moodsRow", direction: "horizontal", gap: 8, children: moodTiles().map(tile) } : { type: "GridView", key: "moodsGrid", columns: 2, gap: 8, children: moodTiles().map(tile) }
+    row ? { type: "SingleChildScrollView", key: "moodsRow", direction: "horizontal", gap: 8, children: moodTiles().map(tile2) } : { type: "GridView", key: "moodsGrid", columns: 2, gap: 8, children: moodTiles().map(tile2) }
   ] };
 }
 function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false, live = true } = {}) {
-  const rows = data && Array.isArray(data.rows) ? data.rows : [];
-  const by = (id) => rows.find((r) => r.id === id);
+  const rows2 = data && Array.isArray(data.rows) ? data.rows : [];
+  const by = (id) => rows2.find((r) => r.id === id);
   const out = [];
   const seen = by("seen");
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
   const pv = live ? readLivePreview() : null;
-  const liveRow = (id, es, en, list2, more) => {
-    const items = liveCards(list2);
-    if (items.length) out.push(channelRail("rail-" + slug2(id), es, en, items, more));
+  const liveRow = (id, es, en, list3, more) => {
+    const items2 = liveCards(list3);
+    if (items2.length) out.push(channelRail("rail-" + slug2(id), es, en, items2, more));
   };
   if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...topH ? { h: topH } : {}, focus }));
@@ -1717,13 +1732,332 @@ function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false,
   const premieres = by("home.5");
   if (premieres && premieres.items.length) out.push(railNode(premieres, { focus }));
   const used = /* @__PURE__ */ new Set(["seen", "home.1", "home.4", "home.5"]);
-  for (const r of rows) if (!used.has(r.id) && !/^(home|sec)\./.test(r.id) && r.items.length) out.push(railNode(r, { focus }));
+  for (const r of rows2) if (!used.has(r.id) && !/^(home|sec)\./.test(r.id) && r.items.length) out.push(railNode(r, { focus }));
   return out;
 }
 
 // src/logo.js
 var LOGO = "data:image/png;base64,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";
 var LOGO_ASPECT = "1:1";
+
+// src/data/mundos.js
+var URL3 = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/mundos.json.gz";
+var STALE_MS = 6 * 3600 * 1e3;
+var MIN_ROW = 6;
+var MIN_DAY = 8;
+var MAX_ITEMS = 40;
+var MAX_ROWS = 4;
+var MAX_FRESH = 8;
+var mem3 = null;
+var str = (v) => typeof v === "string" && v ? v : void 0;
+var card3 = (c) => {
+  if (!c || !/^[ms][^:]+$/.test(c.id) || !/^[ms]:.+$/.test(c.ref) || !str(c.title) || !str(c.poster)) return null;
+  const year = Math.trunc(Number(c.year));
+  return {
+    id: c.id,
+    ref: c.ref,
+    title: c.title,
+    kind: c.kind === "series" ? "series" : "movie",
+    poster: c.poster,
+    ...year > 0 ? { year } : {},
+    ...str(c.backdrop) ? { backdrop: c.backdrop } : {},
+    ...c.ids ? { ids: c.ids } : {}
+  };
+};
+var list = (v) => Array.isArray(v) ? v : [];
+var items = (v) => list(v).map(card3).filter(Boolean).slice(0, MAX_ITEMS);
+var head = (w) => w && /^[A-Za-z0-9_-]{1,40}$/.test(w.id) && str(w.title) && str(w.backdrop) ? { id: w.id, title: w.title, titleEn: str(w.titleEn) || w.title, sub: str(w.sub), subEn: str(w.subEn) || str(w.sub), backdrop: w.backdrop, poster: str(w.poster) } : null;
+function cleanMundos(d) {
+  if (!d || d.v !== 1 || !Array.isArray(d.worlds)) return null;
+  const worlds = d.worlds.map((w) => {
+    const h = head(w);
+    const rows2 = list(w && w.rows).map((r) => ({ id: String(r && r.id), title: str(r && r.title) || "", titleEn: str(r && r.titleEn) || str(r && r.title) || "", items: items(r && r.items) }));
+    return h && rows2.length && rows2[0].items.length >= MIN_ROW ? { ...h, rows: rows2.filter((r) => r.items.length >= MIN_ROW).slice(0, MAX_ROWS) } : null;
+  }).filter(Boolean);
+  if (!worlds.length) return null;
+  const daily2 = list(d.daily).map((c) => {
+    const h = head(c);
+    const l = items(c && c.items);
+    return h && l.length >= MIN_DAY ? { ...h, items: l } : null;
+  }).filter(Boolean);
+  const seenWorld = /* @__PURE__ */ new Set(), seenTitle = /* @__PURE__ */ new Set();
+  const fresh = list(d.fresh).map((f) => {
+    const c = card3(f && f.card);
+    if (!c || seenWorld.has(f.world) || seenTitle.has(c.id) || !worlds.some((w) => w.id === f.world)) return null;
+    seenWorld.add(f.world);
+    seenTitle.add(c.id);
+    return { world: f.world, card: c, badge: str(f.badge) };
+  }).filter(Boolean).slice(0, MAX_FRESH);
+  return { at: Number(d.at) || 0, fresh, worlds, daily: daily2 };
+}
+var parse2 = (b642) => cleanMundos(JSON.parse(kino.crypto.gunzip(b642)));
+function readMundos() {
+  if (mem3) return mem3;
+  try {
+    const b = kino.storage.get("mundos");
+    if (b) mem3 = parse2(b);
+  } catch {
+  }
+  return mem3;
+}
+function mundosStale(now = Date.now()) {
+  try {
+    const at = Number(kino.storage.get("mundosAt")) || 0;
+    return now - at > STALE_MS || at > now;
+  } catch {
+    return false;
+  }
+}
+async function ensureMundos() {
+  try {
+    const r = await fetchRelease(URL3, { timeoutMs: 8e3 });
+    if (r && r.ok) {
+      const b = r.base64();
+      const d = parse2(b);
+      if (d) {
+        mem3 = d;
+        kino.storage.set("mundos", b);
+        kino.storage.set("mundosAt", String(Date.now()));
+      }
+    }
+  } catch (e) {
+    try {
+      kino.log("mundos failed: " + (e && (e.code || e.message) || e));
+    } catch {
+    }
+  }
+  return readMundos();
+}
+var findWorld = (id) => (readMundos()?.worlds || []).find((w) => w.id === id) || null;
+var findDay = (id) => (readMundos()?.daily || []).find((c) => c.id === id) || null;
+function dayOf(data, now = /* @__PURE__ */ new Date()) {
+  const l = data && data.daily;
+  return l && l.length ? l[Math.floor((now.getTime() - now.getTimezoneOffset() * 6e4) / 864e5) % l.length] : null;
+}
+
+// src/ui/worldart.js
+var GLOW = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAM4AAACwCAMAAABw6aFHAAACBFBMVEUAAAAAAQEAAgEAAgIAAwIAAwMBBAMBBQQBBgUBBwYBCAYBCAcBCQcBCggBCwgBCwkCDAkCDAoCDQoCDgsCDwwCEA0CEQ0CEQ4CEg4CEg8DEw8DFBADFRADFREDFhEDFhIDFxIDGBMDGRMDGRQDGhQDGhUEGhUEGxUEHBYEHRYEHRcEHhcEHhgEHxgCDQsCEAwCEw8DFA8EGxYEHxkEIBkEIBoCCwkEIRoAAQABBAQEIhoEIhsFIhsABAMBBgQBBwUFIxsFIxwFJBwFJB0FJR0FJR4FJh4DFxMFJx4FJx8FKB8FKCAFKSACDwsFKSEGKSEGKiEGKiIGKyIGLCIGLCMGLSMGLSQGLiQGLiUGLyUGMCYGMSYHMSYHMScHMicHMigHMygHMykHNCkHNSkHNSoHNioGMCUHNisHNysHNywHOCwIOCwIOC0IOS0IOi0IOi4IOy4IOy8IPC8IPDAIPTAIPjEIPzEIPzIIQDIJQDIJQDMJQTMJQTQJQjQJQzUJRDUJRDYJRTYJRTcJRjcJRjgJRzgKRzgKSDkKSTkKSToKSjoIPTEKSjsKSzsKTDwKSzwKTTwKTT0KTj0KTj4JQzQKSDgKTz4LTz4LTz8LUD8LUUALUkALUkELU0ELU0ILVEILVUMLVEMLVkQLVkMMVkQMV0QMV0UMWEUMWEYMWUYMWkcBCgc1QQ88AAAArHRSTlP/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////KJf6PAAAIJxJREFUeNrVnflbVtX6xsEBSRwZFEFFQAEzAT1JDE6FJCU4W4rgEKalRmUOgKSpkGhKoukxJ8hzmk7/5Pd6xvWstfd+eR3ru34pwR/8XPf93Gvtvdd6VkZGwsicNHnK1Kxp07Kz35ieM2PGzFmz58zNzc3Ly88vKJg3v3BBUVFx8cJFixeXLFlSWlpaVl6+dFlFZWVlVVVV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";
+var SHADE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAABACAMAAABbYT+NAAAAk1BMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB6eSN1AAAAMXRSTlMAAQYLDxQZHSInKzA1OT5DR0xRVVpfY2htcXZ7f4SJjZKXnKClqq6zuLzBxsrP1Njdb3dOVgAAAKlJREFUeNrtwQkiAgAAAMGNKLdCyX2kItf/X+cfdmcgSZIkSZIkSZIkSZL8O4OosRM1dqPGMGrsRY39qDGKGuOocRA1DqPGUdQ4jhonUeM0apxFjfOoMYka06hxETUuo8ZV1JhFjXnUuI4ai6hxEzVuo8Zd1LiPGg9R4zFqPEWN56jxEjVeo8YyarxFjVXUWEeNTdR4jxofUWMbNT6jxlfU+I4aP1HjN2p/eeowiJ7iqc0AAAAASUVORK5CYII=";
+
+// src/ui/mundos.js
+var MIN_SLIDES = 3;
+var RAIL_MAX = 20;
+var LIVE_MAX = 12;
+var HERO_H2 = 352;
+var twin5 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var FILL2 = { top: 0, left: 0, right: 0, bottom: 0 };
+var titleGo3 = (c) => ({ go: { title: { ref: c.ref, kind: c.kind, id: c.id, title: c.title } } });
+var img = (key, url, alt, extra) => ({ type: "Image", key, url, fit: "cover", alt, altEn: alt, ...extra });
+var strut = (key, ...hs) => ({ type: "Column", key, fill: true, children: hs.map((h, i) => ({ type: "SizedBox", key: key + i, h })) });
+var shown = () => {
+  let h;
+  try {
+    h = hiddenSet();
+  } catch {
+    h = /* @__PURE__ */ new Set();
+  }
+  return (c) => !h.has(c.id.slice(1));
+};
+function heroItems(m, data) {
+  const ok = shown();
+  const out = m.fresh.filter((f) => ok(f.card)).map((f) => {
+    const w = m.worlds.find((x) => x.id === f.world);
+    const low = (s) => s.replace(/^Series /, "series ");
+    return { card: f.card, badge: f.badge, label: "Nuevo en " + low(w.title), labelEn: "New in " + w.titleEn };
+  });
+  for (const c of data ? trendingOf(data) : []) {
+    if (out.length >= MIN_SLIDES) break;
+    if (c.poster && !out.some((s) => s.card.id === c.id)) out.push({ card: c, label: "En tendencia", labelEn: "Trending" });
+  }
+  return out;
+}
+function hero(state, slides) {
+  const n = slides.length;
+  const first = n >= MIN_SLIDES ? 1 : 0;
+  const asked = Math.trunc(Number(state.heroAt ?? first));
+  const at = asked >= 0 && asked < n ? asked : first;
+  const page = (s, i) => {
+    const mid = i === at, side = mid ? 4 : 24;
+    return { type: "Stack", key: "wSlide-" + s.card.id, onTap: titleGo3(s.card), children: [
+      {
+        type: "Stack",
+        key: "wPoster-" + s.card.id,
+        radius: "large",
+        ...mid ? { border: { width: 2, color: "primary" } } : { opacity: 0.6 },
+        animate: { duration: 250 },
+        positioned: { left: side, right: side, top: mid ? 4 : 36, height: mid ? 309 : 249 },
+        children: [img("wImg-" + s.card.id, s.card.poster, s.card.title, { radius: "large", positioned: FILL2 })]
+      }
+    ] };
+  };
+  const cur = slides[at];
+  const name = cur.badge ? `${cur.card.title} \xB7 ${cur.badge}` : cur.card.title;
+  return { type: "Stack", key: "wHero", fill: true, children: [
+    strut("wHeroH", 320, 32),
+    img("wGlow", GLOW, "", { positioned: FILL2 }),
+    {
+      type: "PageView",
+      key: "wPages" + n,
+      viewportFraction: 0.52,
+      initialPage: first,
+      ...n > 1 ? { autoPlayMs: 6e3 } : {},
+      onPageChanged: "wPage",
+      positioned: { top: 0, left: 0, right: 0, height: HERO_H2 },
+      children: slides.map(page)
+    },
+    { type: "Column", key: "wCaption", gap: 8, crossAxisAlignment: "center", positioned: { left: 16, right: 16, top: 292 }, onTap: titleGo3(cur.card), children: [
+      { type: "Row", key: "wPill", alignSelf: "center", background: "primary", radius: "full", padding: { x: 12, y: 4 }, children: [
+        { type: "Text", key: "wPillT", style: "label", bold: true, maxLines: 1, ...twin5(cur.label, cur.labelEn) }
+      ] },
+      { type: "Text", key: "wName", style: "h5", bold: true, textAlign: "center", maxLines: 1, ...twin5(name, name) }
+    ] }
+  ] };
+}
+function tile(w, heights, { picture = w.backdrop, big = false, pad } = {}) {
+  const k = "w-" + w.id;
+  return { type: "Stack", key: k, fill: true, radius: "large", onTap: "world." + w.id, children: [
+    pad ? { ...strut(k + "H", ...heights), padding: { bottom: pad } } : strut(k + "H", ...heights),
+    img(k + "Img", picture, w.title, { radius: "large", positioned: FILL2 }),
+    img(k + "Shade", SHADE, "", { radius: "large", positioned: FILL2 }),
+    { type: "Column", key: k + "Text", positioned: { left: 13, right: 8, bottom: 10 }, children: [
+      { type: "Text", key: k + "T", style: big ? "h3" : "h5", bold: true, maxLines: 2, ...twin5(w.title, w.titleEn) },
+      ...w.sub ? [{ type: "Text", key: k + "S", style: "label", color: "primary", maxLines: 1, ...twin5(w.sub, w.subEn) }] : []
+    ] }
+  ] };
+}
+var flexed = (n) => ({ ...n, flex: 1 });
+var half = (w) => flexed(tile(w, [96], { pad: 4 }));
+function mosaic(worlds) {
+  const [a, b, c, d, ...rest] = worlds;
+  const pair = (l, i) => ({ type: "Row", key: "wRow" + i, gap: 8, children: [half(l[0]), l[1] ? half(l[1]) : { type: "Spacer", key: "wOdd", flex: 1 }] });
+  const rows2 = [];
+  if (a) rows2.push(tile(a, [120, 32], { big: true }));
+  if (b) {
+    rows2.push({ type: "Row", key: "wRowTall", gap: 8, crossAxisAlignment: "start", children: [
+      flexed(tile(b, [200], { picture: b.poster || b.backdrop, pad: 8 })),
+      // two tiles and their gap
+      { type: "Column", key: "wCol", flex: 1, gap: 8, children: [c, d].filter(Boolean).map((w) => tile(w, [96], { pad: 4 })) }
+    ] });
+  }
+  for (let i = 0; i < rest.length; i += 2) rows2.push(pair(rest.slice(i, i + 2), i));
+  return { type: "Column", key: "wMosaic", gap: 8, children: [
+    { type: "Text", key: "wMosaicT", style: "h4", bold: true, ...twin5("\xBFA qu\xE9 mundo entramos hoy?", "Which world today?") },
+    ...rows2
+  ] };
+}
+var lowerFirst = (s) => s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s;
+function daily(c, ok) {
+  const poster = (t2) => ({ type: "Stack", key: "wDay-" + t2.id, radius: "medium", border: { width: 2, color: "onPrimary" }, onTap: titleGo3(t2), children: [
+    img("wDayImg-" + t2.id, t2.poster, t2.title, { aspect: "2:3", h: 160, radius: "medium" })
+  ] });
+  return { type: "Column", key: "wDaily", gap: 8, children: [
+    { type: "Text", key: "wDayT", style: "h5", bold: true, ...twin5("Colecci\xF3n del d\xEDa: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
+    { type: "Stack", key: "wDayBox", fill: true, children: [
+      strut("wDayH", 240, 32),
+      // 170 of picture + the 104 of poster under it
+      img("wDayBg", c.backdrop, c.title, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0, height: 170 } }),
+      {
+        type: "SingleChildScrollView",
+        key: "wDayRow",
+        direction: "horizontal",
+        gap: 8,
+        positioned: { top: 112, left: 14, right: 0, height: 164 },
+        children: c.items.filter(ok).slice(0, 10).map(poster)
+      }
+    ] }
+  ] };
+}
+function rows(m, data, ok) {
+  const by = (id) => data ? data.rows.find((r) => r.id === id) : null;
+  const rail2 = (id, opts) => {
+    const r = by(id);
+    return r && r.items.length ? [railNode(r, opts)] : [];
+  };
+  const pv = readLivePreview();
+  const live = (id, es, en, l, more) => {
+    const i = pv ? liveCards(l).slice(0, LIVE_MAX) : [];
+    return i.length ? [channelRail(id, es, en, i, more)] : [];
+  };
+  const worldRail = (w) => {
+    const r = w.rows[0], items2 = r.items.filter(ok).slice(0, RAIL_MAX);
+    const name = (t2, row) => row && row !== t2 ? `${t2} \xB7 ${row}` : t2;
+    return items2.length ? [railNode({ id: "world_" + w.id, title: name(w.title, r.title), titleEn: name(w.titleEn, r.titleEn), items: items2 })] : [];
+  };
+  const day = dayOf(m);
+  const cols = (readColecciones() || []).filter((c) => c.poster);
+  return [
+    ...rail2("seen", { wide: true }),
+    mosaic(m.worlds),
+    ...day ? [daily(day, ok)] : [],
+    ...live("rail-live_tv", "TV en vivo", "Live TV", pv && pv.tv, "nav.tv"),
+    ...rail2("home.4"),
+    ...m.worlds.slice(0, 3).flatMap(worldRail),
+    ...cols.length ? [coleccionesNode(cols, ["Sagas", "Sagas"])] : [],
+    ...live("rail-live_radio", "Radio", "Radio", pv && pv.radio, "nav.radio"),
+    ...rail2("home.5")
+  ];
+}
+var sides = (c) => ({ top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) });
+var scroll = (c, key, children) => ({ type: "SingleChildScrollView", key, ...c.immersive ? { positioned: FILL2 } : { flex: 1 }, children: [
+  ...children,
+  { type: "Spacer", key: key + "End", h: snap(c.insets.bottom + 16) }
+] });
+function worldsBody(ctx, m, data, { top = [], tail = [] } = {}) {
+  const c = caps(ctx);
+  const slides = heroItems(m, data);
+  return scroll(c, "home-scroll", [
+    ...c.immersive ? [worldsHeader(ctx)] : [],
+    ...slides.length ? [hero(ctx && ctx.state || {}, slides)] : [],
+    {
+      type: "Column",
+      key: "homeRows",
+      gap: 16,
+      padding: { ...sides(c), top: 16 },
+      crossAxisAlignment: "stretch",
+      children: [...top, ...rows(m, data, shown()), ...tail]
+    }
+  ]);
+}
+function worldView(ctx) {
+  const state = ctx && ctx.state || {};
+  const c = caps(ctx);
+  const w = state.day ? findDay(state.day) : findWorld(state.world);
+  const root = { onBack: "nav.home" };
+  if (!w) {
+    return shell(ctx, { section: "world", root, body: { type: "Column", key: "wMiss", flex: 1, padding: 16, children: [
+      { type: "Text", key: "wMissT", color: "muted", ...twin5("No encontramos esta colecci\xF3n.", "We could not find this collection.") }
+    ] } });
+  }
+  const ok = shown();
+  const head2 = { type: "Stack", key: "wTop", fill: true, children: [
+    { ...strut("wTopH", 200), padding: { top: 4, bottom: 16 } },
+    // 220 dp
+    img("wTopImg", w.backdrop, w.title, { positioned: FILL2 }),
+    img("wTopShade", SHADE, "", { positioned: FILL2 }),
+    { type: "Column", key: "wTopText", positioned: { left: sp(16 + c.insets.left), right: 16, bottom: 12 }, children: [
+      { type: "Text", key: "wTitle", style: "h3", bold: true, maxLines: 2, ...twin5(w.title, w.titleEn) },
+      ...w.sub ? [{ type: "Text", key: "wSub", style: "caption", color: "primary", ...twin5(w.sub, w.subEn) }] : []
+    ] }
+  ] };
+  const list3 = w.rows || [{ items: w.items }];
+  let body;
+  if (list3.length === 1) {
+    body = { type: "Column", key: "wPage", gap: 12, ...c.immersive ? { positioned: FILL2 } : { flex: 1 }, children: [
+      head2,
+      { type: "titleGrid", key: "wGrid", items: list3[0].items.filter(ok), columns: 3, flex: 1, done: true }
+    ] };
+  } else {
+    body = scroll(c, "wPage", [head2, {
+      type: "Column",
+      key: "wRows",
+      gap: 16,
+      padding: { ...sides(c), top: 12 },
+      crossAxisAlignment: "stretch",
+      children: list3.map((r) => ({ type: "titleRail", key: "wr-" + r.id, title: r.title, titleEn: r.titleEn, items: r.items.filter(ok) }))
+    }]);
+  }
+  return shell(ctx, { section: "world", body, root, inset: false, bare: true });
+}
 
 // src/ui/home.js
 var PIN_YES = "pinYes";
@@ -1774,8 +2108,8 @@ var importingRows = (state, { compact = false } = {}) => {
   const pct = pctOf(state.importPct);
   const total = Number(state.importTotal) || 0;
   const done = Math.min(total, Number(state.importTitles) || 0);
-  const head = importing ? [`Descargando cat\xE1logo\u2026 ${pct} %`, `Downloading catalog\u2026 ${pct} %`] : ["Descargando cat\xE1logo\u2026", "Downloading catalog\u2026"];
-  const text = { type: "Text", key: "importingText", style: "label", bold: true, flex: 1, text: head[0], textEn: head[1] };
+  const head2 = importing ? [`Descargando cat\xE1logo\u2026 ${pct} %`, `Downloading catalog\u2026 ${pct} %`] : ["Descargando cat\xE1logo\u2026", "Downloading catalog\u2026"];
+  const text = { type: "Text", key: "importingText", style: "label", bold: true, flex: 1, text: head2[0], textEn: head2[1] };
   return [{ type: "Card", key: "importing", variant: "filled", children: [{ type: "Column", key: "importingIn", padding: compact ? 12 : 16, gap: 8, children: [
     compact ? { ...text, flex: void 0 } : { type: "Row", key: "importingHead", gap: 8, crossAxisAlignment: "center", children: [
       { type: "Icon", key: "importingIcon", name: "download", color: "primary" },
@@ -1803,10 +2137,14 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
   const c = caps(ctx);
   const state = ctx && ctx.state || {};
   const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
-  const slides = data ? heroSlides(data, kind) : [];
+  const tv = !!(ctx && ctx.device === "tv");
+  const inicio = section2 === "home" && !tv;
+  const ask = inicio && !state.worldsTried && !state.homeFailed && mundosStale();
+  const worlds = inicio ? readMundos() : null;
+  const slides = data && !worlds ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
-  const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = [...importingRows(state), ...data ? homeRows(data, kind, { live: section2 === "home" }) : failed ? [{
+  const head2 = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
+  const rows2 = [...importingRows(state), ...data ? homeRows(data, kind, { live: section2 === "home" }) : failed ? [{
     type: "MaterialBanner",
     key: "loadFailed",
     role: "error",
@@ -1815,11 +2153,15 @@ function homeView(ctx, data, { section: section2 = "home", kind } = {}) {
     action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY }
   }] : [railSkeleton(1), railSkeleton(2)]];
   const body = { type: "SingleChildScrollView", key: "home-scroll", ...c.immersive || ctx && ctx.device === "tv" ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }, children: [
-    head,
-    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section2), ...section2 === "home" && data && askPin(ctx) ? [pinInvite()] : [], ...rows] },
+    head2,
+    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows2 : [navChips(section2), ...section2 === "home" && data && askPin(ctx) ? [pinInvite()] : [], ...rows2] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
-  return shell(ctx, { section: section2, body, root: sectionRoot(state, section2, !data && !failed), inset: false });
+  const root = sectionRoot(state, section2, !data && !failed || ask);
+  if (!worlds) return shell(ctx, { section: section2, body, root, inset: false });
+  const invite = data && askPin(ctx) && !ask ? [pinInvite()] : [];
+  const tail = data ? [] : failed ? rows2.slice(-1) : [railSkeleton(1)];
+  return shell(ctx, { section: section2, body: worldsBody(ctx, worlds, data, { top: [...invite, ...importingRows(state)], tail }), root, inset: false, bare: true });
 }
 
 // src/explore.js
@@ -1856,10 +2198,10 @@ function matches(m, ex) {
   return true;
 }
 var idNum2 = (m) => Number(m.i) || 0;
-function sorted(list2, o) {
+function sorted(list3, o) {
   const byNew = (a, b) => idNum2(b) - idNum2(a);
   const cmp = o === "az" ? (a, b) => String(a.t).localeCompare(String(b.t), "es", { sensitivity: "base" }) || byNew(a, b) : o === "year" ? (a, b) => yearNum(b.y) - yearNum(a.y) || byNew(a, b) : (a, b) => (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || byNew(a, b);
-  return [...list2].sort(cmp);
+  return [...list3].sort(cmp);
 }
 var TX = {
   title: ["Explorar", "Explore"],
@@ -1890,7 +2232,7 @@ var L = (k, n = "labelText") => ({ [n]: TX[k][0], [n + "En"]: TX[k][1] });
 var opt = (value, k, label2) => ({ value, label: label2 || TX[k][0], labelEn: label2 || TX[k][1] });
 var named = (code) => ({ value: String(code), label: nameOf(code, true), labelEn: nameOf(code, false) });
 var countText = (n, es) => n > EX_MAX ? es ? `m\xE1s de ${EX_MAX} t\xEDtulos` : `${EX_MAX}+ titles` : es ? `${n} ${n === 1 ? "t\xEDtulo" : "t\xEDtulos"}` : `${n} ${n === 1 ? "title" : "titles"}`;
-function exploreTree({ ex, genres, items, total, now = Date.now(), ctx }) {
+function exploreTree({ ex, genres, items: items2, total, now = Date.now(), ctx }) {
   const dd = (key, label2, k, options, value) => ({ type: "DropdownButton", key, ...L(label2), options: [opt("all", "all"), ...options], value: value || "all", onChanged: key, flex: 1 });
   const years = [...recentYears(now).map((y) => opt(String(y), "", String(y))), ...DECADES.map((d) => d === "older" ? opt(d, "older") : opt(d, "", d))];
   const filters = {
@@ -1913,14 +2255,14 @@ function exploreTree({ ex, genres, items, total, now = Date.now(), ctx }) {
         { type: "DropdownButton", key: "exOrder", ...L("order"), options: [opt("new", "newest"), opt("year", "byYear"), opt("az", "az")], value: ex.o, onChanged: "exOrder", flex: 1 }
       ] },
       { type: "Row", key: "exRow4", gap: 8, crossAxisAlignment: "center", children: [
-        { type: "Text", key: "exCount", style: "label", text: items ? countText(total, true) : TX.loading[0], textEn: items ? countText(total, false) : TX.loading[1], flex: 1 },
+        { type: "Text", key: "exCount", style: "label", text: items2 ? countText(total, true) : TX.loading[0], textEn: items2 ? countText(total, false) : TX.loading[1], flex: 1 },
         { type: "TextButton", key: "exClear", ...L("clear"), onPressed: "exClear" }
       ] }
     ]
   };
-  const shown = items ? items.slice(0, ex.n) : [];
-  const body = !items ? { type: "Column", key: "exWait", mainAxisAlignment: "center", children: [{ type: "Text", key: "exWaitText", ...T("loading"), color: "muted" }], flex: 1 } : shown.length === 0 ? { type: "Text", key: "exNone", ...T("empty"), color: "muted", padding: 16 } : { type: "titleGrid", key: "exGrid", items: shown, flex: 1, onEndReached: { event: "exMore" }, done: shown.length >= Math.min(total, EX_MAX) };
-  const every = items ? [] : [{ ms: 1e3, event: "exLoad" }];
+  const shown2 = items2 ? items2.slice(0, ex.n) : [];
+  const body = !items2 ? { type: "Column", key: "exWait", mainAxisAlignment: "center", children: [{ type: "Text", key: "exWaitText", ...T("loading"), color: "muted" }], flex: 1 } : shown2.length === 0 ? { type: "Text", key: "exNone", ...T("empty"), color: "muted", padding: 16 } : { type: "titleGrid", key: "exGrid", items: shown2, flex: 1, onEndReached: { event: "exMore" }, done: shown2.length >= Math.min(total, EX_MAX) };
+  const every = items2 ? [] : [{ ms: 1e3, event: "exLoad" }];
   if (ctx) return shell(ctx, { section: "explore", body: [...importingRows(ctx.state), filters, body], root: every.length ? { every } : {}, leading: "back" });
   return {
     type: "Scaffold",
@@ -1933,7 +2275,7 @@ function exploreTree({ ex, genres, items, total, now = Date.now(), ctx }) {
       title: { type: "Text", key: "exTitle", style: "h4", maxLines: 1, ...T("title") }
     },
     body: { type: "Column", key: "exPage", children: [filters, body] },
-    ...items ? {} : { every: [{ ms: 1e3, event: "exLoad" }] }
+    ...items2 ? {} : { every: [{ ms: 1e3, event: "exLoad" }] }
   };
 }
 
@@ -1945,7 +2287,7 @@ var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var isHttp = (u) => typeof u === "string" && /^https?:\/\/\S+$/i.test(u);
 function cleanBytes(b) {
   if (!b || typeof b !== "object") return null;
-  const { parts: parts2, partSize, size, mime, head, sora } = b;
+  const { parts: parts2, partSize, size, mime, head: head2, sora } = b;
   let so = null;
   if (sora !== void 0 && sora !== null) {
     if (typeof sora !== "object" || !isHttp(sora.base) || typeof sora.path !== "string" || sora.path.length > 300) return null;
@@ -1958,10 +2300,10 @@ function cleanBytes(b) {
   const n = so ? Math.ceil(size / partSize) : parts2.length;
   if (size > partSize * n || size <= partSize * (n - 1)) return null;
   let h = null;
-  if (head !== void 0 && head !== null) {
-    if (typeof head !== "object" || !Number.isInteger(head.length) || head.length <= 0 || head.length > size) return null;
-    if (typeof head.alg !== "string" || typeof head.key !== "string" || typeof head.iv !== "string") return null;
-    h = { length: head.length, alg: head.alg, key: head.key, iv: head.iv };
+  if (head2 !== void 0 && head2 !== null) {
+    if (typeof head2 !== "object" || !Number.isInteger(head2.length) || head2.length <= 0 || head2.length > size) return null;
+    if (typeof head2.alg !== "string" || typeof head2.key !== "string" || typeof head2.iv !== "string") return null;
+    h = { length: head2.length, alg: head2.alg, key: head2.key, iv: head2.iv };
   }
   return { parts: parts2.slice(), partSize, size, mime, head: h, ...so ? { sora: so } : {} };
 }
@@ -1980,23 +2322,23 @@ function fnv(s) {
 function saveDescriptor(d) {
   const json = JSON.stringify(d);
   const key = "bf:" + fnv(json);
-  let list2 = [];
+  let list3 = [];
   try {
-    list2 = JSON.parse(kino.storage.get(INDEX) || "[]");
+    list3 = JSON.parse(kino.storage.get(INDEX) || "[]");
   } catch {
-    list2 = [];
+    list3 = [];
   }
-  if (!Array.isArray(list2)) list2 = [];
-  list2 = list2.filter((k) => k !== key);
+  if (!Array.isArray(list3)) list3 = [];
+  list3 = list3.filter((k) => k !== key);
   kino.storage.set(key, json);
-  list2.push(key);
-  while (list2.length > KEEP) {
+  list3.push(key);
+  while (list3.length > KEEP) {
     try {
-      kino.storage.remove(list2.shift());
+      kino.storage.remove(list3.shift());
     } catch {
     }
   }
-  kino.storage.set(INDEX, JSON.stringify(list2));
+  kino.storage.set(INDEX, JSON.stringify(list3));
   return key;
 }
 function loadDescriptor(handle) {
@@ -2192,17 +2534,17 @@ function cardOf(item) {
   if (item.adult === true) out.adult = true;
   return out;
 }
-var slidesOf = (rows) => pickSlides(rows, (item) => item.backdrop);
-var posterSlidesOf = (rows) => pickSlides(rows, (item) => item.poster);
+var slidesOf = (rows2) => pickSlides(rows2, (item) => item.backdrop);
+var posterSlidesOf = (rows2) => pickSlides(rows2, (item) => item.poster);
 function slideText(overview, item = {}) {
   const text = typeof overview === "string" ? overview.trim() : "";
   if (text === "") return [item.year, item.rating ? "\u2605 " + item.rating : null].filter(Boolean).join(" \xB7 ");
   return text.length <= MAX_SLIDE_TEXT ? text : `${text.slice(0, MAX_SLIDE_TEXT - 1).trimEnd()}\u2026`;
 }
-function pickSlides(rows, pictureOf) {
+function pickSlides(rows2, pictureOf) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
-  for (const row of rows) {
+  for (const row of rows2) {
     for (const item of row.items || []) {
       if (out.length >= MAX_SLIDES) return out;
       const image = pictureOf(item);
@@ -2213,9 +2555,9 @@ function pickSlides(rows, pictureOf) {
   }
   return out;
 }
-var uniform = (items) => items.every((i) => i.backdrop) ? items : items.map(({ backdrop, ...rest }) => rest);
-function railsOf(rows) {
-  return rows.filter((r) => !r.hidden && r.items && r.items.length > 0).slice(0, MAX_RAILS).map((r) => ({
+var uniform = (items2) => items2.every((i) => i.backdrop) ? items2 : items2.map(({ backdrop, ...rest }) => rest);
+function railsOf(rows2) {
+  return rows2.filter((r) => !r.hidden && r.items && r.items.length > 0).slice(0, MAX_RAILS).map((r) => ({
     id: r.id,
     title: r.title,
     ...r.titleEn ? { titleEn: r.titleEn } : {},
@@ -2224,10 +2566,10 @@ function railsOf(rows) {
   }));
 }
 function tabOf(page) {
-  const rows = page && Array.isArray(page.rows) ? page.rows : [];
-  const rails = railsOf(rows);
+  const rows2 = page && Array.isArray(page.rows) ? page.rows : [];
+  const rails = railsOf(rows2);
   if (rails.length === 0) return null;
-  return { slides: slidesOf(rows), posterSlides: posterSlidesOf(rows), rails };
+  return { slides: slidesOf(rows2), posterSlides: posterSlidesOf(rows2), rails };
 }
 function playedKey(ref) {
   const m = /^(?:m|s|e):(\d{1,10})(?::|$)/.exec(String(ref || ""));
@@ -2238,20 +2580,20 @@ function recentOf(keys, tabs) {
   const byKey = /* @__PURE__ */ new Map();
   for (const data of tabs) {
     for (const rail2 of data.rails) {
-      for (const card4 of rail2.items) {
-        const ks = [card4.ref];
-        if (card4.ids && card4.ids.tmdb) ks.push(`t:${card4.ids.tmdb}`);
-        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card4);
+      for (const card5 of rail2.items) {
+        const ks = [card5.ref];
+        if (card5.ids && card5.ids.tmdb) ks.push(`t:${card5.ids.tmdb}`);
+        for (const k of ks) if (!byKey.has(k)) byKey.set(k, card5);
       }
     }
   }
   const out = [];
   const used = /* @__PURE__ */ new Set();
   for (const key of keys) {
-    const card4 = byKey.get(key);
-    if (card4 && !used.has(card4.id)) {
-      used.add(card4.id);
-      out.push(card4);
+    const card5 = byKey.get(key);
+    if (card5 && !used.has(card5.id)) {
+      used.add(card5.id);
+      out.push(card5);
     }
   }
   return out;
@@ -2285,7 +2627,7 @@ var WORDS = {
   gateInstall: ["Instalar Kino Resolver", "Install Kino Resolver"]
 };
 var fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] != null ? String(vars[k]) : m);
-function twin5(key, field = "text", vars) {
+function twin6(key, field = "text", vars) {
   const [es, en] = WORDS[key];
   const pick3 = (i) => vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, Array.isArray(v) ? v[i] : v]));
   return { [field]: fill(es, pick3(0)), [field + "En"]: fill(en, pick3(1)) };
@@ -2318,7 +2660,7 @@ var tabBar = (tabs, active) => ({
   onChanged: "tab",
   tabs: tabs.map((t2) => ({ value: t2.id, label: t2.label, labelEn: t2.labelEn || t2.label }))
 });
-var iconButton2 = (key, icon, word, onPressed) => ({ type: "IconButton", key, icon, ...twin5(word, "labelText"), ...twin5(word, "tooltip"), onPressed });
+var iconButton2 = (key, icon, word, onPressed) => ({ type: "IconButton", key, icon, ...twin6(word, "labelText"), ...twin6(word, "tooltip"), onPressed });
 var searchOpenOps = (tabsInBar) => [
   { hide: "close" },
   { hide: "brand" },
@@ -2341,8 +2683,8 @@ var searchClosedOps = (tabsInBar) => [
 ];
 var leaveButton = (cfg2) => cfg2.backArrow ? iconButton2("close", "arrow_back", "back", { go: { close: true } }) : iconButton2("close", "close", "close", { go: { close: true } });
 function supportNode(device) {
-  if (device === "tv") return { type: "QrImage", key: "donate", value: SUPPORT_URL, size: "large", ...twin5("supportTv", "labelText") };
-  return { type: "ElevatedButton", key: "donate", icon: "heart", ...twin5("support", "labelText"), onPressed: { go: { url: { href: SUPPORT_URL } } } };
+  if (device === "tv") return { type: "QrImage", key: "donate", value: SUPPORT_URL, size: "large", ...twin6("supportTv", "labelText") };
+  return { type: "ElevatedButton", key: "donate", icon: "heart", ...twin6("support", "labelText"), onPressed: { go: { url: { href: SUPPORT_URL } } } };
 }
 var bar = ({ leading, title, actions = [] }) => ({ type: "AppBar", mergeWithKinoBar: true, dense: true, divider: false, leading, title, actions });
 var railSkeleton2 = (n) => ({
@@ -2368,11 +2710,11 @@ var slideNode = (s, headers) => ({
   image: s.image,
   ...withHeaders(headers),
   buttons: [
-    { type: "ElevatedButton", key: "watch-" + s.id, ...twin5("watch", "labelText"), icon: "play", onPressed: { go: { play: titleOf(s) } } },
-    { type: "TextButton", key: "info-" + s.id, ...twin5("info", "labelText"), onPressed: { go: { title: titleOf(s) } } }
+    { type: "ElevatedButton", key: "watch-" + s.id, ...twin6("watch", "labelText"), icon: "play", onPressed: { go: { play: titleOf(s) } } },
+    { type: "TextButton", key: "info-" + s.id, ...twin6("info", "labelText"), onPressed: { go: { title: titleOf(s) } } }
   ]
 });
-var hero = (slides, headers) => slides.length === 1 ? slideNode(slides[0], headers) : {
+var hero2 = (slides, headers) => slides.length === 1 ? slideNode(slides[0], headers) : {
   type: "PageView",
   key: "hero" + slides.length,
   autoPlayMs: 6e3,
@@ -2398,12 +2740,12 @@ function browseView(cfg2, { tab, data, recent, pending: pending2, failed, search
     body.push(...own);
   } else if (data) {
     const h = cfg2.imageHeaders;
-    if (data.slides.length > 0) body.push(hero(data.slides, h));
-    if (recent.length > 0) body.push(rail({ items: recent }, "recent", twin5("recent", "title"), h));
+    if (data.slides.length > 0) body.push(hero2(data.slides, h));
+    if (recent.length > 0) body.push(rail({ items: recent }, "recent", twin6("recent", "title"), h));
     for (const r of data.rails) body.push(rail(r, "rail-" + String(r.id).replace(/[^A-Za-z0-9_-]/g, "_"), null, h));
-    if (data.rails.length === 0) body.push({ type: "Text", key: "empty", ...twin5("empty"), color: "muted" });
+    if (data.rails.length === 0) body.push({ type: "Text", key: "empty", ...twin6("empty"), color: "muted" });
   } else if (failed) {
-    body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin5("failed"), action: { ...twin5("retry", "label"), onTap: "retry" } });
+    body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin6("failed"), action: { ...twin6("retry", "label"), onTap: "retry" } });
   } else {
     body.push(heroSkeleton2(), railSkeleton2(1), railSkeleton2(2), railSkeleton2(3));
   }
@@ -2423,10 +2765,10 @@ function browseView(cfg2, { tab, data, recent, pending: pending2, failed, search
         flex: 1,
         kind: "search",
         maxLength: 200,
-        ...twin5("searchHint", "hintText", { name: [cfg2.name, cfg2.nameEn || cfg2.name] }),
+        ...twin6("searchHint", "hintText", { name: [cfg2.name, cfg2.nameEn || cfg2.name] }),
         onSubmitted: "search",
         trailingIcon: "search",
-        ...twin5("search", "trailingLabel"),
+        ...twin6("search", "trailingLabel"),
         onTrailingTap: "search"
       }
     ] },
@@ -2453,29 +2795,29 @@ function browseView(cfg2, { tab, data, recent, pending: pending2, failed, search
 }
 function resultsView(cfg2, { q, order, names, pending: pending2, found, device = "phone" }) {
   const body = [];
-  let shown = 0;
+  let shown2 = 0;
   order.forEach((repo, i) => {
     const name = [names[repo] || repo, names[repo] || repo];
     if (pending2.includes(repo)) {
-      body.push({ type: "Column", key: "wait-" + i, gap: 8, children: [{ type: "Text", key: "waitText-" + i, color: "muted", ...twin5("resultsSearching", "text", { name }) }, railSkeleton2(i)] });
+      body.push({ type: "Column", key: "wait-" + i, gap: 8, children: [{ type: "Text", key: "waitText-" + i, color: "muted", ...twin6("resultsSearching", "text", { name }) }, railSkeleton2(i)] });
       return;
     }
     const r = found.get(repo);
     if (!r || !r.ok) {
-      body.push({ type: "Text", key: "failed-" + i, color: "muted", ...twin5("resultsFailed", "text", { name }) });
+      body.push({ type: "Text", key: "failed-" + i, color: "muted", ...twin6("resultsFailed", "text", { name }) });
       return;
     }
     if (!r.items.length) return;
-    shown++;
-    body.push(rail({ items: r.items }, "found-" + i, twin5("resultsIn", "title", { name }), cfg2.imageHeaders));
+    shown2++;
+    body.push(rail({ items: r.items }, "found-" + i, twin6("resultsIn", "title", { name }), cfg2.imageHeaders));
   });
-  if (!pending2.length && shown === 0 && order.some((r) => {
+  if (!pending2.length && shown2 === 0 && order.some((r) => {
     const x = found.get(r);
     return x && x.ok;
-  })) body.unshift({ type: "Text", key: "noResults", ...twin5("noResults") });
+  })) body.unshift({ type: "Text", key: "noResults", ...twin6("noResults") });
   return {
     type: "Scaffold",
-    appBar: bar({ leading: iconButton2("back", "arrow_back", "back", "back"), title: { type: "Text", key: "resultsTitle", style: "h4", ...twin5("resultsTitle", "text", { q }) } }),
+    appBar: bar({ leading: iconButton2("back", "arrow_back", "back", "back"), title: { type: "Text", key: "resultsTitle", style: "h4", ...twin6("resultsTitle", "text", { q }) } }),
     body: { type: "SingleChildScrollView", key: "results-page", children: [{ type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
     ...pending2.length ? { every: { ms: 1500, event: "tick" } } : {}
   };
@@ -2496,9 +2838,9 @@ function gateView(cfg2, device = "phone") {
     type: "Scaffold",
     appBar: bar({ leading: leaveButton(cfg2), title: brand(cfg2) }),
     body: { type: "Column", key: "gate", mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 16, children: [
-      { type: "Text", key: "gateTitle", style: "h3", ...twin5("gateTitle") },
-      { type: "Text", key: "gateText", style: "p", ...twin5("gateText", "text", { name }) },
-      { type: "ElevatedButton", key: "installResolver", ...twin5("gateInstall", "labelText"), onPressed: { go: { installPlugin: { repo: RESOLVER_REPO } } } },
+      { type: "Text", key: "gateTitle", style: "h3", ...twin6("gateTitle") },
+      { type: "Text", key: "gateText", style: "p", ...twin6("gateText", "text", { name }) },
+      { type: "ElevatedButton", key: "installResolver", ...twin6("gateInstall", "labelText"), onPressed: { go: { installPlugin: { repo: RESOLVER_REPO } } } },
       supportNode(device)
     ] }
   };
@@ -2570,7 +2912,7 @@ function makeMetaCache({ kino: kino2, key: KEY3 = DEFAULT_KEY, titleOf: titleOf3
       return true;
     });
     let next = 0;
-    const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+    const str2 = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
     const worker = async () => {
       while (!stop && next < todo.length && clock.now() < end) {
         const c = todo[next++];
@@ -2579,10 +2921,10 @@ function makeMetaCache({ kino: kino2, key: KEY3 = DEFAULT_KEY, titleOf: titleOf3
           const a = await kino2.meta({ type: typeOf(c), title: titleOf3(c), ...year });
           b[c.id] = {
             t: a && a.ids && Number.isInteger(a.ids.tmdb) ? a.ids.tmdb : 0,
-            l: str(a && a.logo, 2048),
-            p: str(a && a.poster, 2048),
-            b: str(a && a.backdrop, 2048),
-            o: str(a && a.overview, OVERVIEW_MAX)
+            l: str2(a && a.logo, 2048),
+            p: str2(a && a.poster, 2048),
+            b: str2(a && a.backdrop, 2048),
+            o: str2(a && a.overview, OVERVIEW_MAX)
           };
           count++;
         } catch (e) {
@@ -2831,8 +3173,8 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
     try {
       const r = await kino2.fetch(snapshotUrl(snapshot, tab), { timeoutMs: SNAPSHOT_TIMEOUT_MS });
       if (!r || !r.ok) return null;
-      const rows = snapshotRows(await r.text(), tab);
-      return rows ? { rows } : null;
+      const rows2 = snapshotRows(await r.text(), tab);
+      return rows2 ? { rows: rows2 } : null;
     } catch (_) {
       return null;
     }
@@ -3188,19 +3530,19 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
 var INFO_H = 240;
 var NAV_CLEAR = 64;
 var POSTER_H = 160;
-var FILL2 = { top: 0, left: 0, right: 0, bottom: 0 };
-function focusDataOf(data, card4, withLogo = false) {
-  const l = lineOf(data, card4);
+var FILL3 = { top: 0, left: 0, right: 0, bottom: 0 };
+function focusDataOf(data, card5, withLogo = false) {
+  const l = lineOf(data, card5);
   return {
-    ...card4.backdrop ? { backdrop: card4.backdrop } : {},
-    title: card4.title,
-    titleEn: card4.title,
+    ...card5.backdrop ? { backdrop: card5.backdrop } : {},
+    title: card5.title,
+    titleEn: card5.title,
     subtitle: [l.sub, l.langs].filter(Boolean).join(" \xB7 "),
     subtitleEn: [l.subEn, l.langsEn].filter(Boolean).join(" \xB7 "),
-    ref: card4.ref,
-    kind: card4.kind,
-    id: card4.id,
-    ...withLogo && data && data.logo && data.logo[card4.id] ? { logo: data.logo[card4.id] } : {}
+    ref: card5.ref,
+    kind: card5.kind,
+    id: card5.id,
+    ...withLogo && data && data.logo && data.logo[card5.id] ? { logo: data.logo[card5.id] } : {}
     // the title's logo (caps focusLogo)
   };
 }
@@ -3214,20 +3556,20 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
   let firstBackdrop = "";
   const fl = fd && c.focusLogo;
   let firstLogo = "";
-  const focus = (card4) => {
-    const f = focusDataOf(data, card4, fl);
-    if (!first) first = { card: card4, f };
+  const focus = (card5) => {
+    const f = focusDataOf(data, card5, fl);
+    if (!first) first = { card: card5, f };
     if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop;
     if (!firstLogo && f.logo) firstLogo = f.logo;
     return f;
   };
-  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, live: section2 === "home", ...fd ? { focus } : {} });
+  const rows2 = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, live: section2 === "home", ...fd ? { focus } : {} });
   const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card } : slides[0] ? { title: slides[0].title, sub: [slides[0].sub, slides[0].langs].filter(Boolean).join(" \xB7 "), subEn: [slides[0].subEn, slides[0].langsEn].filter(Boolean).join(" \xB7 "), backdrop: slides[0].backdrop, slide: slides[0] } : null;
   const slot = (name) => fd ? { focusSlot: name } : {};
   const backdrop = lead && (lead.backdrop || (fd ? firstBackdrop || (slides.find((s) => s.backdrop) || {}).backdrop : "")) || "";
   const back = [
-    ...lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL2, ...slot("backdrop") }] : [],
-    { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL2 },
+    ...lead && backdrop ? [{ type: "Image", key: "tvBackdrop", url: backdrop, fit: "cover", alt: lead.title, altEn: lead.title, positioned: FILL3, ...slot("backdrop") }] : [],
+    { type: "Image", key: "tvScrimRight", url: scrimRight(), fit: "cover", alt: "", altEn: "", positioned: FILL3 },
     { type: "Image", key: "tvScrimDown", url: scrimDown(), fit: "cover", h: 320, alt: "", altEn: "", positioned: { left: 0, right: 0, bottom: 0, height: 320 } }
   ];
   const info2 = { type: "Column", key: "tvHead", padding: { top: 0, bottom: 0, start: side, end: 0 }, positioned: { top: 0, left: 0, right: 0, height: INFO_H }, children: [
@@ -3241,30 +3583,30 @@ function tvHomeView(ctx, data, { section: section2 = "home", kind } = {}) {
       { type: "Text", key: "tvSub", style: "caption", color: "muted", maxLines: 2, text: lead.sub, textEn: lead.subEn, ...slot("subtitle") }
     ] }] : []
   ] };
-  const list2 = {
+  const list3 = {
     type: "SingleChildScrollView",
     key: "tvRows",
     gap: 24,
     padding: { top: 0, bottom: 24, start: side, end: sp(16 + c.insets.right) },
     positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 },
-    children: rows
+    children: rows2
   };
   const banner = importingRows(ctx && ctx.state, { compact: true }).map((b) => ({ ...b, positioned: { top: NAV_CLEAR, right: 48 + c.insets.right, width: "30%" } }));
-  return shell(ctx, { section: section2, body: [info2, list2, ...banner], back, root: sectionRoot(ctx && ctx.state, section2), inset: false });
+  return shell(ctx, { section: section2, body: [info2, list3, ...banner], back, root: sectionRoot(ctx && ctx.state, section2), inset: false });
 }
 
 // src/ui/section.js
-var MIN_ROW = 3;
+var MIN_ROW2 = 3;
 var KIND = { "kind.m": ["m", "movie"], "kind.s": ["s", "series"] };
 var CAT_RE = /^cat\.([1-5])$/;
-var twin6 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin7 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var tails = (data, prefix, as) => data.rows.filter((r) => r.id.startsWith(prefix) && r.items.length).map((r) => ({ ...r, id: as + r.id.slice(prefix.length) }));
 function sectionData(data, key) {
   if (!data || !Array.isArray(data.rows)) return null;
   if (key === "home") return data;
   const k = KIND[key];
   if (k) {
-    const own = data.rows.filter((r) => !r.id.startsWith("sec.")).map((r) => ({ ...r, was: r.items.length, items: r.items.filter((c) => c.kind === k[1]) })).filter((r) => r.items.length > 0 && (r.items.length === r.was || r.items.length >= (/^(seen|home[.])/.test(r.id) ? 1 : MIN_ROW))).map(({ was, ...r }) => r);
+    const own = data.rows.filter((r) => !r.id.startsWith("sec.")).map((r) => ({ ...r, was: r.items.length, items: r.items.filter((c) => c.kind === k[1]) })).filter((r) => r.items.length > 0 && (r.items.length === r.was || r.items.length >= (/^(seen|home[.])/.test(r.id) ? 1 : MIN_ROW2))).map(({ was, ...r }) => r);
     return { ...data, rows: [...own, ...tails(data, "sec." + k[0] + ".genre.", "genre.")], fresh: data.fresh.filter((c) => c.kind === k[1]) };
   }
   const m = CAT_RE.exec(key);
@@ -3275,18 +3617,18 @@ function sectionData(data, key) {
     return r && r.items.length ? [{ ...r, id: as }] : [];
   };
   const movies = by(`sec.${code}.m`, "cat-m"), series = by(`sec.${code}.s`, "cat-s");
-  const rows = [...by(`sec.${code}.seen`, "seen"), ...movies, ...series, ...code === 1 ? by("cat.5", "cat-donghua") : [], ...tails(data, `sec.${code}.genre.`, "genre.")];
+  const rows2 = [...by(`sec.${code}.seen`, "seen"), ...movies, ...series, ...code === 1 ? by("cat.5", "cat-donghua") : [], ...tails(data, `sec.${code}.genre.`, "genre.")];
   const a = movies.length ? movies[0].items : [], b = series.length ? series[0].items : [];
   const mix = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     if (i < a.length) mix.push(a[i]);
     if (i < b.length) mix.push(b[i]);
   }
-  return { ...data, rows, fresh: mix.filter((c) => c.backdrop), noMoods: true };
+  return { ...data, rows: rows2, fresh: mix.filter((c) => c.backdrop), noMoods: true };
 }
 var emptyView = (ctx, section2) => shell(ctx, { section: section2, root: sectionRoot(ctx && ctx.state, section2), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
-  { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin6("Todav\xEDa no hay t\xEDtulos aqu\xED.", "No titles here yet.") },
-  { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin6("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }
+  { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin7("Todav\xEDa no hay t\xEDtulos aqu\xED.", "No titles here yet.") },
+  { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin7("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }
 ] } });
 function sectionView(ctx, data, key) {
   const d = sectionData(data, key);
@@ -3299,11 +3641,11 @@ function seenView(ctx, data) {
   const c = caps(ctx);
   const state = ctx && ctx.state || {};
   const row = data && Array.isArray(data.rows) ? data.rows.find((r) => r.id === "sec.seen") || data.rows.find((r) => r.id === "seen") : null;
-  const items = row ? row.items : [];
+  const items2 = row ? row.items : [];
   const tv = ctx && ctx.device === "tv";
-  const heading2 = { type: "Text", key: "seenTitle", style: "h4", bold: true, ...twin6("Seguir viendo", "Continue watching") };
+  const heading2 = { type: "Text", key: "seenTitle", style: "h4", bold: true, ...twin7("Seguir viendo", "Continue watching") };
   const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
-  const content = !data ? [{ type: "Skeleton", key: "seenSkeleton", shape: "block", height: 160 }] : !items.length ? [{ type: "Text", key: "seenEmpty", color: "muted", ...twin6("A\xFAn no has visto nada. Lo que reproduzcas aparece aqu\xED.", "You have not watched anything yet. What you play shows up here.") }] : [{ type: "titleGrid", key: "seenGrid", items, columns: tv ? 6 : 3, flex: 1, done: true }];
+  const content = !data ? [{ type: "Skeleton", key: "seenSkeleton", shape: "block", height: 160 }] : !items2.length ? [{ type: "Text", key: "seenEmpty", color: "muted", ...twin7("A\xFAn no has visto nada. Lo que reproduzcas aparece aqu\xED.", "You have not watched anything yet. What you play shows up here.") }] : [{ type: "titleGrid", key: "seenGrid", items: items2, columns: tv ? 6 : 3, flex: 1, done: true }];
   const body = { type: "Column", key: "seenPage", flex: 1, gap: 12, padding: side, children: [...importingRows(state), heading2, ...content] };
   return shell(ctx, { section: "seen", body, root: sectionRoot(state, "seen", !data && state.homeFailed !== true) });
 }
@@ -3316,6 +3658,7 @@ function sectionTree(ctx, data, section2) {
   if (section2 !== "home" && section2 !== "seen" && !KIND[section2] && !CAT_RE.test(section2)) section2 = "home";
   const build = () => section2 === "home" ? (ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data) : section2 === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section2);
   const state = ctx && ctx.state || {};
+  if (section2 === "home" && (ctx && ctx.device) !== "tv" && readMundos()) return build();
   if (!data || state.homeLoad || state.importing || state.updating || state.homeFailed) return build();
   const key = cacheKey(ctx, section2, data);
   const hit = cache.get(key);
@@ -3329,7 +3672,7 @@ function sectionTree(ctx, data, section2) {
 // src/live/livepage.js
 var LIVE_TICK = "liveTick";
 var LIVE_PAGE = 60;
-var twin7 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 function liveView(ctx, section2) {
   const state = ctx && ctx.state || {};
   const kind = section2 === "radio" ? "radio" : "tv";
@@ -3344,33 +3687,33 @@ function liveView(ctx, section2) {
     padding: { top: 8, bottom: 8, start: 16, end: 16 },
     background: (id ? id === cur && !q : !cur && !q) ? "primary" : "surface",
     onTap: id ? "liveCat." + id : "liveClear",
-    children: [{ type: "Text", key: "liveChipT-" + (id || "all"), style: "caption", ...twin7(es, en) }]
+    children: [{ type: "Text", key: "liveChipT-" + (id || "all"), style: "caption", ...twin8(es, en) }]
   });
   const short = (t2) => String(t2).replace(/^(TV|Radio) · /, "");
   const cats = liveCats(kind).map((k) => chip(k.id, short(k.title), short(k.title)));
   const all = liveList(kind, { cat: cur, query: q });
   const pages = Math.max(1, Math.ceil(all.length / LIVE_PAGE));
   const page = Math.min(Math.max(0, Number(state.livePage) || 0), pages - 1);
-  const items = all.slice(page * LIVE_PAGE, (page + 1) * LIVE_PAGE);
+  const items2 = all.slice(page * LIVE_PAGE, (page + 1) * LIVE_PAGE);
   const pager = pages < 2 ? [] : [{ type: "Row", key: "livePager", gap: 8, mainAxisAlignment: "center", crossAxisAlignment: "center", children: [
-    ...page > 0 ? [{ type: "TextButton", key: "livePrev", ...twin7("Anterior", "Previous", "labelText"), onPressed: "livePagePrev" }] : [],
-    { type: "Text", key: "livePageN", style: "caption", color: "muted", ...twin7(`${page + 1} de ${pages}`, `${page + 1} of ${pages}`) },
-    ...page < pages - 1 ? [{ type: "TextButton", key: "liveNext", ...twin7("Siguiente", "Next", "labelText"), onPressed: "livePageNext" }] : []
+    ...page > 0 ? [{ type: "TextButton", key: "livePrev", ...twin8("Anterior", "Previous", "labelText"), onPressed: "livePagePrev" }] : [],
+    { type: "Text", key: "livePageN", style: "caption", color: "muted", ...twin8(`${page + 1} de ${pages}`, `${page + 1} of ${pages}`) },
+    ...page < pages - 1 ? [{ type: "TextButton", key: "liveNext", ...twin8("Siguiente", "Next", "labelText"), onPressed: "livePageNext" }] : []
   ] }];
-  const msg2 = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin7(es, en) }];
-  const content = !loaded ? state.liveFailed ? msg2("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg2("liveLoading", "Cargando\u2026", "Loading\u2026") : !items.length ? msg2("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : cur === adultCat(kind) ? [
+  const msg2 = (key, es, en) => [{ type: "Text", key, style: "p", color: "muted", ...twin8(es, en) }];
+  const content = !loaded ? state.liveFailed ? msg2("liveLoading", "No pudimos cargar los canales.", "We could not load the channels.") : msg2("liveLoading", "Cargando\u2026", "Loading\u2026") : !items2.length ? msg2("liveNone", "Sin canales para esta b\xFAsqueda.", "No channels for this search.") : cur === adultCat(kind) ? [
     msg2("liveAdultNote", "Contenido +18: solo se ve con el c\xF3digo 18+ desbloqueado (Ajustes \u25B8 Control parental).", "18+ content: shown only with the 18+ code unlocked (Settings \u25B8 Parental control).")[0],
-    { type: "titleGrid", key: "liveGridAdult", items, columns: tv ? 6 : 3, done: true }
-  ] : [channelGrid(items, tv ? 6 : 3)];
-  content.push(...items.length ? pager : []);
+    { type: "titleGrid", key: "liveGridAdult", items: items2, columns: tv ? 6 : 3, done: true }
+  ] : [channelGrid(items2, tv ? 6 : 3)];
+  content.push(...items2.length ? pager : []);
   const back = q ? "liveClear" : "nav.home";
   const appBar = {
     type: "AppBar",
     mergeWithKinoBar: true,
     dense: true,
     divider: false,
-    leading: q ? { type: "IconButton", key: "liveLeave", icon: "close", ...twin7("Cerrar b\xFAsqueda", "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "liveLeave", icon: "arrow_back", ...twin7("Atr\xE1s", "Back", "labelText"), onPressed: back },
-    ...twin7(kind === "radio" ? "Radio" : "TV en vivo", kind === "radio" ? "Radio" : "Live TV", "title")
+    leading: q ? { type: "IconButton", key: "liveLeave", icon: "close", ...twin8("Cerrar b\xFAsqueda", "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "liveLeave", icon: "arrow_back", ...twin8("Atr\xE1s", "Back", "labelText"), onPressed: back },
+    ...twin8(kind === "radio" ? "Radio" : "TV en vivo", kind === "radio" ? "Radio" : "Live TV", "title")
   };
   const column = { type: "Column", key: "livePage", gap: 12, crossAxisAlignment: "stretch", padding: { top: 8, bottom: sp(16 + c.insets.bottom), start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     {
@@ -3379,10 +3722,10 @@ function liveView(ctx, section2) {
       kind: "search",
       maxLines: 1,
       value: q,
-      ...twin7("Buscar canales", "Search channels", "hintText"),
+      ...twin8("Buscar canales", "Search channels", "hintText"),
       onSubmitted: "liveSearch",
       trailingIcon: "close",
-      ...twin7("Limpiar", "Clear", "trailingLabel"),
+      ...twin8("Limpiar", "Clear", "trailingLabel"),
       onTrailingTap: "liveClear"
     },
     { type: "SingleChildScrollView", key: "liveChips", direction: "horizontal", children: [
@@ -3396,10 +3739,10 @@ function liveView(ctx, section2) {
 
 // src/fourk/page.js
 var FOURK_TICK = "fourkTick";
-var twin8 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin9 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var slug3 = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, "_").slice(-80);
-var msg = (key, es, en) => ({ type: "Text", key, style: "p", color: "muted", ...twin8(es, en) });
-function card3(it) {
+var msg = (key, es, en) => ({ type: "Text", key, style: "p", color: "muted", ...twin9(es, en) });
+function card4(it) {
   const k = "fourk-" + slug3(it.url);
   return { type: "Column", key: k, gap: 4, onTap: { event: "fourkOpen", arg: it.url }, children: [
     {
@@ -3413,8 +3756,8 @@ function card3(it) {
       altEn: it.title,
       fallback: { type: "Column", key: k + "-ph", background: "surface", mainAxisAlignment: "center", crossAxisAlignment: "center", children: [{ type: "Icon", key: k + "-phI", name: "movie" }] }
     },
-    { type: "Text", key: k + "-t", style: "caption", bold: true, maxLines: 2, ...twin8(it.title, it.title) },
-    ...it.year ? [{ type: "Text", key: k + "-y", style: "caption", color: "muted", ...twin8(String(it.year), String(it.year)) }] : []
+    { type: "Text", key: k + "-t", style: "caption", bold: true, maxLines: 2, ...twin9(it.title, it.title) },
+    ...it.year ? [{ type: "Text", key: k + "-y", style: "caption", color: "muted", ...twin9(String(it.year), String(it.year)) }] : []
   ] };
 }
 function parts(label2) {
@@ -3431,33 +3774,33 @@ function parts(label2) {
   };
 }
 var playRank = (it) => it.stream === true ? 0 : 1;
-function ordered(items, series) {
-  const xs = items.filter((it) => it.stream !== false).map((it, i) => ({ it, i, p: parts(it.label) }));
+function ordered(items2, series) {
+  const xs = items2.filter((it) => it.stream !== false).map((it, i) => ({ it, i, p: parts(it.label) }));
   xs.sort(series ? (a, b) => (a.p.ep && b.p.ep ? +a.p.ep[1] - +b.p.ep[1] || +a.p.ep[2] - +b.p.ep[2] : 0) || a.i - b.i : (a, b) => playRank(a.it) - playRank(b.it) || b.p.res - a.p.res || a.p.bytes - b.p.bytes || a.i - b.i);
   return xs;
 }
 function detail(d, failed) {
   if (failed || !d) return [
     msg("fourkDetailErr", "No pudimos abrir este t\xEDtulo.", "We could not open this title."),
-    { type: "Button", key: "fourkBackBtn", ...twin8("Volver", "Back", "label"), onPressed: "fourkBack" }
+    { type: "Button", key: "fourkBackBtn", ...twin9("Volver", "Back", "label"), onPressed: "fourkBack" }
   ];
   const series = d.kind === "s";
-  const rows = ordered(d.items || [], series);
+  const rows2 = ordered(d.items || [], series);
   const all = (d.items || []).map((x) => x.label).join(" ");
-  const badges = [["4K", /2160p/], ["Dolby Vision", /\bDV\b/], ["HDR", /HDR/]].filter(([, re]) => re.test(all)).map(([t2]) => ({ type: "Badge", key: "fourkBadge-" + slug3(t2), ...twin8(t2, t2) }));
-  const count = rows.length;
+  const badges = [["4K", /2160p/], ["Dolby Vision", /\bDV\b/], ["HDR", /HDR/]].filter(([, re]) => re.test(all)).map(([t2]) => ({ type: "Badge", key: "fourkBadge-" + slug3(t2), ...twin9(t2, t2) }));
+  const count = rows2.length;
   const what = series ? [`Serie \xB7 ${count} episodios`, `Series \xB7 ${count} episodes`] : [`Pel\xEDcula \xB7 ${count} ${count === 1 ? "copia" : "copias"}`, `Movie \xB7 ${count} ${count === 1 ? "copy" : "copies"}`];
-  const tiles = rows.map(({ it, p }, i) => {
+  const tiles = rows2.map(({ it, p }, i) => {
     const [title, ...rest] = series ? String(it.label).split(" \xB7 ") : [p.head, p.size];
     const sub = rest.filter(Boolean).join(" \xB7 ");
     const res2 = p.res >= 2160 ? "4K" : p.res ? p.res + "p" : "";
     return {
       type: "ListTile",
       key: "fourkPlay-" + i,
-      ...twin8(title, title, "title"),
-      ...sub ? twin8(sub, sub, "subtitle") : {},
+      ...twin9(title, title, "title"),
+      ...sub ? twin9(sub, sub, "subtitle") : {},
       leading: { type: "Icon", key: "fourkPlayI-" + i, name: "play", color: "primary" },
-      ...res2 ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin8(res2, res2) } } : {},
+      ...res2 ? { trailing: { type: "Badge", key: "fourkPlayB-" + i, ...twin9(res2, res2) } } : {},
       onTap: { go: { play: { ref: it.ref, kind: "movie", id: slug3(it.ref), title: d.title + " \xB7 " + it.label } } }
     };
   });
@@ -3476,27 +3819,27 @@ function detail(d, failed) {
         fallback: { type: "Column", key: "fourkDetailPh", background: "surface", mainAxisAlignment: "center", crossAxisAlignment: "center", children: [{ type: "Icon", key: "fourkDetailPhI", name: "movie" }] }
       },
       { type: "Column", key: "fourkHeadInfo", flex: 1, gap: 8, children: [
-        { type: "Text", key: "fourkDetailT", style: "h4", bold: true, maxLines: 3, ...twin8(d.title, d.title) },
-        { type: "Text", key: "fourkDetailWhat", style: "caption", color: "muted", ...twin8(what[0], what[1]) },
+        { type: "Text", key: "fourkDetailT", style: "h4", bold: true, maxLines: 3, ...twin9(d.title, d.title) },
+        { type: "Text", key: "fourkDetailWhat", style: "caption", color: "muted", ...twin9(what[0], what[1]) },
         ...badges.length ? [{ type: "Row", key: "fourkBadges", gap: 8, wrap: true, children: badges }] : []
       ] }
     ] },
     ...tiles.length ? [
-      { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin8(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
+      { type: "Text", key: "fourkPick", style: "h5", bold: true, ...twin9(series ? "Episodios" : "Elige una copia", series ? "Episodes" : "Pick a copy") },
       ...series ? [] : [{
         type: "Text",
         key: "fourkPickHint",
         style: "caption",
         color: "muted",
-        ...twin8("Las copias m\xE1s livianas cargan antes y funcionan en m\xE1s equipos.", "Lighter copies start sooner and play on more devices.")
+        ...twin9("Las copias m\xE1s livianas cargan antes y funcionan en m\xE1s equipos.", "Lighter copies start sooner and play on more devices.")
       }],
       { type: "Card", key: "fourkCopies", variant: "filled", padding: 0, gap: 0, children: tiles }
     ] : [msg("fourkNoPlay", "Este t\xEDtulo no tiene copias para ver en l\xEDnea ahora.", "This title has no copies to stream right now.")]
   ];
 }
-function list(state, tv) {
+function list2(state, tv) {
   const q = state.fourkQuery || "";
-  const items = state.fourkItems;
+  const items2 = state.fourkItems;
   const search2 = {
     type: "TextField",
     key: "fourkSearch",
@@ -3504,23 +3847,23 @@ function list(state, tv) {
     maxLines: 1,
     maxLength: 200,
     value: q,
-    ...twin8("Busca una pel\xEDcula o serie", "Search a movie or series", "hintText"),
+    ...twin9("Busca una pel\xEDcula o serie", "Search a movie or series", "hintText"),
     onSubmitted: "fourkSearch",
-    ...q ? { trailingIcon: "close", ...twin8("Limpiar", "Clear", "trailingLabel"), onTrailingTap: "fourkClear" } : { trailingIcon: "search", ...twin8("Buscar", "Search", "trailingLabel"), onTrailingTap: "fourkSearch" }
+    ...q ? { trailingIcon: "close", ...twin9("Limpiar", "Clear", "trailingLabel"), onTrailingTap: "fourkClear" } : { trailingIcon: "search", ...twin9("Buscar", "Search", "trailingLabel"), onTrailingTap: "fourkSearch" }
   };
-  const head = q ? [{ type: "Text", key: "fourkFor", style: "h5", bold: true, ...twin8(`Resultados para \xAB${q}\xBB`, `Results for \u201C${q}\u201D`) }] : [{ type: "Text", key: "fourkLatest", style: "h5", bold: true, ...twin8("Lo m\xE1s reciente en 4K", "Latest in 4K") }];
-  const body = !Array.isArray(items) ? [state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando\u2026", "Loading\u2026")] : !items.length ? [msg("fourkNone", "Sin resultados.", "No results.")] : [
-    { type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, children: items.map(card3) },
+  const head2 = q ? [{ type: "Text", key: "fourkFor", style: "h5", bold: true, ...twin9(`Resultados para \xAB${q}\xBB`, `Results for \u201C${q}\u201D`) }] : [{ type: "Text", key: "fourkLatest", style: "h5", bold: true, ...twin9("Lo m\xE1s reciente en 4K", "Latest in 4K") }];
+  const body = !Array.isArray(items2) ? [state.fourkFailed ? msg("fourkLoading", "No pudimos cargar el contenido 4K.", "We could not load the 4K content.") : msg("fourkLoading", "Cargando\u2026", "Loading\u2026")] : !items2.length ? [msg("fourkNone", "Sin resultados.", "No results.")] : [
+    { type: "GridView", key: "fourkGrid", columns: tv ? 6 : 3, gap: 12, children: items2.map(card4) },
     ...state.fourkMoreFailed ? [msg("fourkMoreErr", "No pudimos cargar m\xE1s t\xEDtulos.", "We could not load more titles.")] : [],
     ...state.fourkMore || state.fourkMoreFailed ? [{
       type: "Button",
       key: "fourkMoreBtn",
       variant: "secondary",
-      ...twin8(state.fourkMoreFailed ? "Reintentar" : "Cargar m\xE1s", state.fourkMoreFailed ? "Retry" : "Load more", "labelText"),
+      ...twin9(state.fourkMoreFailed ? "Reintentar" : "Cargar m\xE1s", state.fourkMoreFailed ? "Retry" : "Load more", "labelText"),
       onPressed: "fourkMore"
     }] : []
   ];
-  return [search2, ...head, ...body];
+  return [search2, ...head2, ...body];
 }
 function fourkView(ctx) {
   const state = ctx && ctx.state || {};
@@ -3535,12 +3878,12 @@ function fourkView(ctx) {
     mergeWithKinoBar: true,
     dense: true,
     divider: false,
-    leading: open || searching ? { type: "IconButton", key: "fourkLeave", icon: "close", ...twin8(open ? "Cerrar ficha" : "Cerrar b\xFAsqueda", open ? "Close title" : "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "fourkLeave", icon: "arrow_back", ...twin8("Atr\xE1s", "Back", "labelText"), onPressed: back },
-    ...twin8("Contenido 4K", "4K Content", "title")
+    leading: open || searching ? { type: "IconButton", key: "fourkLeave", icon: "close", ...twin9(open ? "Cerrar ficha" : "Cerrar b\xFAsqueda", open ? "Close title" : "Close search", "labelText"), onPressed: back } : { type: "IconButton", key: "fourkLeave", icon: "arrow_back", ...twin9("Atr\xE1s", "Back", "labelText"), onPressed: back },
+    ...twin9("Contenido 4K", "4K Content", "title")
   };
   const pad = { top: 8, bottom: sp(16 + c.insets.bottom), start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
   const body = { type: "SingleChildScrollView", key: "fourkScroll", flex: 1, children: [
-    { type: "Column", key: "fourkPage", gap: 16, padding: pad, crossAxisAlignment: "stretch", children: open ? detail(state.fourkDetail, state.fourkDetailFailed) : list(state, tv) }
+    { type: "Column", key: "fourkPage", gap: 16, padding: pad, crossAxisAlignment: "stretch", children: open ? detail(state.fourkDetail, state.fourkDetailFailed) : list2(state, tv) }
   ] };
   return { type: "Scaffold", onBack: back, ...loading ? { every: { ms: 1e3, event: FOURK_TICK } } : {}, appBar, body };
 }
@@ -3577,12 +3920,12 @@ async function fourkList(query, page = 1) {
   const q = String(query || "").trim();
   const at = page > 1 ? `${b}/page/${Math.trunc(page)}/` : `${b}/`;
   const html = await get(q ? `${at}?s=${encodeURIComponent(q)}` : at);
-  const items = [];
+  const items2 = [];
   for (const [, href, chunk] of html.matchAll(/<a href="([^"]+)" class="movie-card"[^>]*>([\s\S]*?)<\/a>/g)) {
     const title = /movie-card-title">([^<]*)</.exec(chunk)?.[1];
     if (!title) continue;
     const year = +(/movie-card-meta">\s*(\d{4})/.exec(chunk)?.[1] || 0) || null;
-    items.push({
+    items2.push({
       id: href.replace(/^\/|\/$/g, ""),
       title: decode(title).trim(),
       year,
@@ -3590,13 +3933,13 @@ async function fourkList(query, page = 1) {
       url: b + href,
       kind: kindOf(href)
     });
-    if (items.length >= MAX2) break;
+    if (items2.length >= MAX2) break;
   }
-  return { items, more: /pagination-next/.test(html) };
+  return { items: items2, more: /pagination-next/.test(html) };
 }
-function mergeFourk(prev, items, cap) {
+function mergeFourk(prev, items2, cap) {
   const seen = new Set(prev.map((i) => i.url));
-  return [...prev, ...items.filter((i) => !seen.has(i.url) && seen.add(i.url))].slice(0, cap);
+  return [...prev, ...items2.filter((i) => !seen.has(i.url) && seen.add(i.url))].slice(0, cap);
 }
 var res = (s) => (/(\d{3,4})p/.exec(s) || [])[0] || "";
 var hdr = (s) => (/\bDV\b|Dolby ?Vision/i.test(s) ? "DV " : "") + (/HDR/i.test(s) ? "HDR" : /SDR/i.test(s) ? "SDR" : "");
@@ -3607,14 +3950,14 @@ async function fourkDetail(url) {
   const kind = kindOf(url);
   const title = decode(strip(/<h1[^>]*class="page-title"[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] || /<title>([^<]*)</.exec(html)?.[1] || "").replace(/ - 4K-HDHub$/, ""));
   const poster = decode(/property="og:image" content="([^"]+)"/.exec(html)?.[1] || "");
-  const items = [];
+  const items2 = [];
   if (kind === "m") {
     for (const c of html.split('class="download-item').slice(1)) {
       const link = hubcloudHref(c);
       if (!link) continue;
-      const head = strip(/class="flex-1[^>]*>([\s\S]*?)<\/div>/.exec(c)?.[1] || "");
-      const size = /(\d+(?:\.\d+)? ?[GM]B)/.exec(head)?.[1] || "";
-      items.push({ ref: "4k:" + decode(link), label: join(res(head), hdr(head), size) || head.slice(0, 60) });
+      const head2 = strip(/class="flex-1[^>]*>([\s\S]*?)<\/div>/.exec(c)?.[1] || "");
+      const size = /(\d+(?:\.\d+)? ?[GM]B)/.exec(head2)?.[1] || "";
+      items2.push({ ref: "4k:" + decode(link), label: join(res(head2), hdr(head2), size) || head2.slice(0, 60) });
     }
   } else {
     for (const g of html.split('class="season-item').slice(1)) {
@@ -3624,12 +3967,12 @@ async function fourkDetail(url) {
         const m = /S(\d+)E(\d+)/i.exec(e);
         if (!link || !m) continue;
         const size = /badge-size">([^<]*)</.exec(e)?.[1] || "";
-        items.push({ ref: "4k:" + decode(link), label: join(`T${+m[1]} E${+m[2]}`, res(gt), hdr(gt), size) });
+        items2.push({ ref: "4k:" + decode(link), label: join(`T${+m[1]} E${+m[2]}`, res(gt), hdr(gt), size) });
       }
     }
   }
-  const probed = await Promise.all(items.slice(0, PROBE_MAX).map((it) => streams(it.ref.slice(3))));
-  return { title, kind, poster, items: items.map((it, i) => ({ ...it, stream: i < probed.length ? probed[i] : null })) };
+  const probed = await Promise.all(items2.slice(0, PROBE_MAX).map((it) => streams(it.ref.slice(3))));
+  return { title, kind, poster, items: items2.map((it, i) => ({ ...it, stream: i < probed.length ? probed[i] : null })) };
 }
 var PROBE_MAX = 12;
 var PROBE_MS = 3e3;
@@ -3709,17 +4052,17 @@ async function resolve4K(ref) {
 
 // src/ui/coleccion.js
 var COL_TICK = "colTick";
-var twin9 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin10 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 function coleccionView(ctx) {
   const state = ctx && ctx.state || {};
   const col = findColeccion(state.col);
   const tv = ctx && ctx.device === "tv";
   const c = caps(ctx);
-  const msg2 = (es, en) => [{ type: "Text", key: "colMsg", style: "p", color: "muted", ...twin9(es, en) }];
+  const msg2 = (es, en) => [{ type: "Text", key: "colMsg", style: "p", color: "muted", ...twin10(es, en) }];
   const content = col ? [{ type: "titleGrid", key: "colGrid", items: col.items, columns: tv ? 6 : 3, flex: 1, done: true }] : state.colFailed ? msg2("No encontramos esta colecci\xF3n.", "We could not find this collection.") : msg2("Cargando\u2026", "Loading\u2026");
   const body = { type: "Column", key: "colPage", flex: 1, gap: 12, padding: { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) }, children: [
     ...tv ? [] : [navChips("col")],
-    ...col ? [{ type: "Text", key: "colTitle", style: "h4", bold: true, ...twin9(col.title, col.titleEn || col.title) }] : [],
+    ...col ? [{ type: "Text", key: "colTitle", style: "h4", bold: true, ...twin10(col.title, col.titleEn || col.title) }] : [],
     ...content
   ] };
   return shell(ctx, { section: "col", body, root: col || state.colFailed ? { onBack: "nav.home" } : { onBack: "nav.home", every: { ms: 1e3, event: COL_TICK } } });
@@ -3861,23 +4204,25 @@ var ICONS = {
   explore: "filter_list",
   seen: "bookmark"
 };
-var twin10 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
+var twin11 = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 var fromOf = (state) => state && typeof state.from === "string" && SECTIONS.some((s) => s.id === state.from && s.id !== "menu") ? state.from : "home";
 function menuView(ctx) {
   const c = caps(ctx);
   const from = fromOf(ctx && ctx.state);
-  const tile = (key, icon, es, en, onTap, here) => ({
+  const tile2 = (key, icon, es, en, onTap, here) => ({
     type: "ListTile",
     key,
     leading: { type: "Icon", key: key + "-icon", name: icon },
-    ...twin10(es, en, "title"),
+    ...twin11(es, en, "title"),
     onTap,
     ...here ? { trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}
   });
   const body = { type: "SingleChildScrollView", key: "menu", flex: 1, padding: { top: 0, bottom: 0, start: sp(8 + c.insets.left), end: sp(8 + c.insets.right) }, children: [
-    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin10("Men\xFA", "Menu") },
-    ...SECTIONS.map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
-    tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
+    { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin11("Men\xFA", "Menu") },
+    ...SECTIONS.map((s) => tile2("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
+    // "Los mundos" leaves Inicio without the Reload button: it lives here
+    ...(ctx && ctx.device) !== "tv" && readMundos() ? [tile2("menu-refresh", "refresh", "Recargar cat\xE1logo", "Reload catalog", "refreshCatalog", false)] : [],
+    tile2("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
   ] };
   return shell(ctx, { section: "menu", body, root: { onBack: "nav." + from } });
 }
@@ -3962,9 +4307,9 @@ async function loadHome() {
     if (i < a.length) candidates.push(a[i]);
     if (i < b.length) candidates.push(b[i]);
   }
-  const { rows, slides, byId } = await dress(specs, candidates);
+  const { rows: rows2, slides, byId } = await dress(specs, candidates);
   const genre = {}, lang = {};
-  const lead = [...rows.flatMap((r) => r.items), ...slides];
+  const lead = [...rows2.flatMap((r) => r.items), ...slides];
   for (const c of lead) {
     const m = byId.get(c.ref.slice(2));
     if (!m) continue;
@@ -3975,17 +4320,17 @@ async function loadHome() {
   }
   const paths = (stored("home", null) || {}).logos || {};
   const logo = {};
-  for (const c of [...rows.flatMap((r) => r.items), ...slides]) {
+  for (const c of [...rows2.flatMap((r) => r.items), ...slides]) {
     const p = paths[c.ref.slice(2)];
     if (typeof p === "string") logo[c.id] = "https://image.tmdb.org/t/p/w500" + p;
   }
   const meta = logoMeta();
-  for (const c of [...rows.flatMap((r) => r.items), ...slides]) {
+  for (const c of [...rows2.flatMap((r) => r.items), ...slides]) {
     if (logo[c.id]) continue;
     const l = meta.known(c.id).logo;
     if (l) logo[c.id] = l;
   }
-  const data = { at: Date.now(), seenAt: seenAt(), hidden: hidden.size, cat: catKey(), cur: curKey(), ln: lnKey(), rows, fresh: slides, genre, lang, logo };
+  const data = { at: Date.now(), seenAt: seenAt(), hidden: hidden.size, cat: catKey(), cur: curKey(), ln: lnKey(), rows: rows2, fresh: slides, genre, lang, logo };
   keep(data);
   return data;
 }
@@ -4046,10 +4391,10 @@ function keep(data) {
   } catch {
   }
 }
-function trimmed(data, rows) {
-  const ids = new Set([...rows.flatMap((r) => r.items), ...data.fresh].map((c) => c.id));
+function trimmed(data, rows2) {
+  const ids = new Set([...rows2.flatMap((r) => r.items), ...data.fresh].map((c) => c.id));
   const keep2 = (m) => Object.fromEntries(Object.entries(m || {}).filter(([id]) => ids.has(id)));
-  return { ...data, rows, partial: true, genre: keep2(data.genre), lang: keep2(data.lang) };
+  return { ...data, rows: rows2, partial: true, genre: keep2(data.genre), lang: keep2(data.lang) };
 }
 
 // src/widget.js
@@ -4070,29 +4415,29 @@ async function widget() {
   const hidden = hiddenSet();
   const history = seenList().filter((x) => !hidden.has(x.id)).slice(0, WIDGET_MAX * 2);
   let name = ES ? "Seguir viendo en Kino" : "Continue watching on Kino";
-  const rows = curatedRows();
-  const of = (...rs) => rs.flatMap((r) => (rows.find((x) => x.r === r) || { ids: [] }).ids).map(String);
+  const rows2 = curatedRows();
+  const of = (...rs) => rs.flatMap((r) => (rows2.find((x) => x.r === r) || { ids: [] }).ids).map(String);
   const lists = history.length ? [history.map((x) => x.id)] : [of(1), of(7, 8), [...stored("recentM", []), ...stored("recentS", [])].map(String)];
   if (!history.length) name = ES ? "Populares en Kino" : "Popular on Kino";
   const sub = (m) => {
     const x = history.find((h) => h.id === m.i);
     return x && x.kind === "s" && Number.isFinite(x.s) && Number.isFinite(x.e) ? badge(x.s, x.e) : "";
   };
-  const items = [];
-  for (const list2 of lists) {
-    const ids = [...new Set(list2)].filter((i) => !hidden.has(i)).slice(0, WIDGET_MAX * 2);
+  const items2 = [];
+  for (const list3 of lists) {
+    const ids = [...new Set(list3)].filter((i) => !hidden.has(i)).slice(0, WIDGET_MAX * 2);
     const byId = new Map((await titles(ids)).map((m) => [m.i, m]));
     for (const id of ids) {
       const m = byId.get(String(id));
       if (!m || m.adult === true || !m.t) continue;
       const c = card2(m);
       const subtitle = sub(m);
-      items.push({ title: cut(m.t, 60), ...subtitle ? { subtitle: cut(subtitle, 60) } : {}, ...pictures(c), ref: c.ref, kind: c.kind, id: c.id });
-      if (items.length >= WIDGET_MAX) break;
+      items2.push({ title: cut(m.t, 60), ...subtitle ? { subtitle: cut(subtitle, 60) } : {}, ...pictures(c), ref: c.ref, kind: c.kind, id: c.id });
+      if (items2.length >= WIDGET_MAX) break;
     }
-    if (items.length) break;
+    if (items2.length) break;
   }
-  return { title: cut(name, 40), items };
+  return { title: cut(name, 40), items: items2 };
 }
 
 // src/trailer.js
@@ -4258,28 +4603,28 @@ async function home() {
   const mixed = (code) => merge(bucketOf(B, "m/" + code), bucketOf(B, "s/" + code));
   const ranked2 = [...names].map((code) => ({ code, n: mixed(code).flat().length })).filter((x) => x.n >= MIN_GENRE).sort((x, y) => y.n - x.n || x.code - y.code).slice(0, HOME_GENRES);
   for (const { code } of ranked2) specs.push({ ...genreSpec(code, "browse:g:a:" + code, rowIds(mixed(code), hidden)), title: nameOf(code, isEs()) });
-  const { rows } = await dress(specs);
-  return rows.slice(0, MAX_HOME_ROWS).map(({ titleEn, ...r }) => isEs() ? r : { ...r, title: titleEn || r.title });
+  const { rows: rows2 } = await dress(specs);
+  return rows2.slice(0, MAX_HOME_ROWS).map(({ titleEn, ...r }) => isEs() ? r : { ...r, title: titleEn || r.title });
 }
 async function section() {
-  const rows = await home();
+  const rows2 = await home();
   const rank = (r) => r.id.startsWith("home.") ? 0 : r.id === "seen" ? 2 : 1;
-  const first = [...rows].sort((a, b) => rank(a) - rank(b)).flatMap((r) => r.items).find((i) => i.backdrop);
-  return { rows, ...first ? { hero: { title: first.title, image: first.backdrop } } : {} };
+  const first = [...rows2].sort((a, b) => rank(a) - rank(b)).flatMap((r) => r.items).find((i) => i.backdrop);
+  return { rows: rows2, ...first ? { hero: { title: first.title, image: first.backdrop } } : {} };
 }
-async function kindPage(list2, from, kind) {
-  const items = [];
+async function kindPage(list3, from, kind) {
+  const items2 = [];
   let at = from;
-  for (let scans = 0; at < list2.length && items.length < PAGE && scans < GENRE_SCANS; scans++) {
-    const slice = list2.slice(at, at + GENRE_SCAN);
+  for (let scans = 0; at < list3.length && items2.length < PAGE && scans < GENRE_SCANS; scans++) {
+    const slice = list3.slice(at, at + GENRE_SCAN);
     const byId = new Map((await titles(slice)).map((m) => [m.i, m]));
     for (const id of slice) {
       at++;
       const m = byId.get(String(id));
-      if (m && m.k === kind && items.push(card2(m)) >= PAGE) break;
+      if (m && m.k === kind && items2.push(card2(m)) >= PAGE) break;
     }
   }
-  return { items, next: at < list2.length ? String(at) : void 0 };
+  return { items: items2, next: at < list3.length ? String(at) : void 0 };
 }
 function browseTarget(parts2) {
   const decode2 = (raw) => {
@@ -4310,31 +4655,31 @@ function browseTarget(parts2) {
 async function browse(ref, cursor) {
   const parts2 = String(ref).split(":");
   const B = stored("buckets", {});
-  let list2, kind = "";
+  let list3, kind = "";
   const target = browseTarget(parts2);
   if (parts2[1] === "h") {
     const row = curatedRows().find((x) => String(x.r) === String(parts2[3]));
     if (parts2.length !== 4 || !/^[msa]$/.test(String(parts2[2])) || !HOME_ROW_NAMES[parts2[3]]) throw kino.error("not_found", "unknown browse ref: " + ref, { userMessage: t("notFound") });
-    list2 = row ? row.ids.map(String) : [];
+    list3 = row ? row.ids.map(String) : [];
     if (parts2[2] !== "a") kind = parts2[2];
-  } else if (parts2[1] === "recent") list2 = unique([...recentBucket(B, "m")[0], ...stored("recentM", [])]);
-  else if (parts2[1] === "recentTv") list2 = unique([...recentBucket(B, "s")[0], ...stored("recentS", [])]);
+  } else if (parts2[1] === "recent") list3 = unique([...recentBucket(B, "m")[0], ...stored("recentM", [])]);
+  else if (parts2[1] === "recentTv") list3 = unique([...recentBucket(B, "s")[0], ...stored("recentS", [])]);
   else if (target && target.tok[0] === "c") {
     const [o, r] = bucketOf(B, `${target.tok.slice(1)}/${target.code}`);
-    list2 = [...o, ...r];
+    list3 = [...o, ...r];
   } else if (target) {
     if (target.tok === "m" || target.tok === "s") kind = target.tok;
     const g = stored("genres", {});
     const all = Array.isArray(g[target.code]) ? g[target.code] : [];
     const ok = kind ? bucketOf(B, kindKey(kind, target.code))[0] : merge(bucketOf(B, kindKey("m", target.code)), bucketOf(B, kindKey("s", target.code)))[0];
-    list2 = unique([...ok, ...all]);
+    list3 = unique([...ok, ...all]);
   } else throw kino.error("not_found", "unknown browse ref: " + ref, { userMessage: t("notFound") });
   const hidden = hiddenSet();
-  if (hidden.size) list2 = list2.filter((i) => !hidden.has(String(i)));
+  if (hidden.size) list3 = list3.filter((i) => !hidden.has(String(i)));
   const from = Math.max(0, parseInt(cursor || "0", 10) || 0);
-  if (kind) return kindPage(list2, from, kind);
-  const items = await cards(list2.slice(from, from + PAGE));
-  return { items, next: from + PAGE < list2.length ? String(from + PAGE) : void 0 };
+  if (kind) return kindPage(list3, from, kind);
+  const items2 = await cards(list3.slice(from, from + PAGE));
+  return { items: items2, next: from + PAGE < list3.length ? String(from + PAGE) : void 0 };
 }
 async function search(query) {
   if (!isSupporter()) return [];
@@ -4438,7 +4783,7 @@ function hash(url) {
   }
   return h.toString(16).padStart(8, "0");
 }
-function ranked(list2) {
+function ranked(list3) {
   const pref = String(cfg("audio", "L"));
   const speed = (sv) => typeof sv[3] === "number" ? sv[3] : -1;
   let hs = {};
@@ -4451,7 +4796,7 @@ function ranked(list2) {
     const i = "LES".indexOf(sv[1]);
     return i < 0 ? 3 : i;
   };
-  return list2.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || rank(a.sv) - rank(b.sv) || speed(b.sv) - speed(a.sv) || host2(b.sv) - host2(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
+  return list3.map((sv, at) => ({ sv, at })).sort((a, b) => Number(b.sv[1] === pref) - Number(a.sv[1] === pref) || rank(a.sv) - rank(b.sv) || speed(b.sv) - speed(a.sv) || host2(b.sv) - host2(a.sv) || (b.sv[2] || 0) - (a.sv[2] || 0) || a.at - b.at).map((x) => x.sv);
 }
 async function serversOf(id, kind, key) {
   let m = await titleOf2(id, kind);
@@ -4470,8 +4815,8 @@ async function blocksOf(m, id, kind, key) {
   const out = [];
   for (let n = 0; n < count; n++) {
     const data = byId.get(`${prefix}:${id}:${n}`)?.data || {};
-    const list2 = data[key];
-    if (Array.isArray(list2)) out.push(...list2);
+    const list3 = data[key];
+    if (Array.isArray(list3)) out.push(...list3);
   }
   return out;
 }
@@ -4520,10 +4865,10 @@ async function tryCopy(sv) {
   const subtitles = (Array.isArray(res2.subtitles) ? res2.subtitles : []).filter((x) => x && x.lang && x.url);
   return { stream: { url: s.url, mime: s.kind === "hls" ? "application/x-mpegURL" : "video/mp4", headers, expiresInSeconds: 3600, ...subtitles.length ? { subtitles } : {} } };
 }
-function withQualities(list2) {
-  const out = [...list2];
-  const urls = new Set(list2.map((sv) => sv[0]));
-  for (const sv of list2) {
+function withQualities(list3) {
+  const out = [...list3];
+  const urls = new Set(list3.map((sv) => sv[0]));
+  for (const sv of list3) {
     if (sv[5] !== "zapptv") continue;
     const at = sv[0].search(/\/\d+p\/(?!.*\/\d+p\/)/);
     if (at < 0) continue;
@@ -4582,8 +4927,8 @@ async function resolveLive(ref) {
 var FOURK_CAP = 180;
 async function loadFourk(query, page = 1, prev = []) {
   try {
-    const { items, more } = await fourkList(query || "", page);
-    const add = (Array.isArray(items) ? items : []).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind }));
+    const { items: items2, more } = await fourkList(query || "", page);
+    const add = (Array.isArray(items2) ? items2 : []).map((i) => ({ id: i.id, title: i.title, year: i.year, poster: i.poster, url: i.url, kind: i.kind }));
     const all = mergeFourk(page > 1 ? prev : [], add, FOURK_CAP);
     return { fourkItems: all, fourkPage: page, fourkMore: !!more && all.length < FOURK_CAP && add.length > 0, fourkFailed: false, fourkMoreFailed: false };
   } catch {
@@ -4651,8 +4996,8 @@ async function resolve(ref) {
   const dead = /* @__PURE__ */ new Set();
   const tried2 = [];
   const round = async (now2) => {
-    const list2 = ranked(now2);
-    for (const sv of list2.filter((x) => !tried2.some((y) => y.url === x[0])).slice(0, MAX_TRIES)) {
+    const list3 = ranked(now2);
+    for (const sv of list3.filter((x) => !tried2.some((y) => y.url === x[0])).slice(0, MAX_TRIES)) {
       if (left() < TRY_BUDGET_MS) break;
       const r = await tryCopy(sv);
       if (!r.stream) {
@@ -4663,7 +5008,7 @@ async function resolve(ref) {
       }
       if (p.kind === "m") forgetFailed(p.id);
       noteSeen(p);
-      const rest = list2.filter((x) => x !== sv);
+      const rest = list3.filter((x) => x !== sv);
       const order = [...rest.filter((x) => !failed.has(x[0])), ...rest.filter((x) => failed.has(x[0]))];
       return { ...r.stream, label: r.stream.label || label(sv), alternatives: order.map((x) => ({ label: label(x), ref: copyRef(p, x) })) };
     }
@@ -4752,6 +5097,7 @@ async function catalogView(c, settings) {
   if (section2 === "tv" || section2 === "radio") return liveView(c, section2);
   if (section2 === "4k") return fourkView(c);
   if (section2 === "col") return coleccionView(c);
+  if (section2 === "world") return worldView(c);
   const data = readHome2();
   const st = c.state || {};
   const stale = data && !st.homeLoad && !st.homeFailed && !st.importing && homeStale();
@@ -5012,20 +5358,30 @@ async function screenEvent(ev) {
       }
       case "close_screen":
         return { close: true };
-      case HOME_TICK:
-        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome2() && !homeStale()) return { state: { homeLogo: await learnLogos() } };
+      case HOME_TICK: {
+        const st = ev && ev.state || {};
+        const w = {};
+        if (ev.device !== "tv" && !st.worldsTried && mundosStale()) {
+          await ensureMundos();
+          w.worldsTried = true;
+          if (!st.homeLoad && !st.homeLogo && readHome2() && !homeStale()) return { state: w };
+        }
+        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome2() && !homeStale()) return { state: { ...w, homeLogo: await learnLogos() } };
         try {
           await ensureLivePreview();
           await ensureColecciones();
           await loadHome();
-          return { state: { homeLoad: false, homeFailed: false, homeLogo: logosWanted() } };
+          return { state: { ...w, homeLoad: false, homeFailed: false, homeLogo: logosWanted() } };
         } catch (e) {
           try {
             kino.log("home failed: " + (e && (e.code || e.message) || e));
           } catch {
           }
-          return { state: { homeLoad: false, homeFailed: true } };
+          return { state: { ...w, homeLoad: false, homeFailed: true } };
         }
+      }
+      case "wPage":
+        return { state: { heroAt: Math.max(0, int2(ev.value !== void 0 ? ev.value : ev.arg)) } };
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": {
@@ -5065,6 +5421,10 @@ async function screenEvent(ev) {
       case "fourkBack":
         return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
+        if (typeof name === "string" && /^(world|day)\.[A-Za-z0-9_-]+$/.test(name)) {
+          const [kind, id] = name.split(".");
+          return { state: { section: "world", world: kind === "world" ? id : "", day: kind === "day" ? id : "" } };
+        }
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value });
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) {

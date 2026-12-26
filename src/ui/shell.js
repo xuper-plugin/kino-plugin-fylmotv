@@ -39,7 +39,7 @@ const NAV_RE = /^nav\.(home|explore|menu|seen|tv|radio|4k|cat\.[1-5]|kind\.[ms])
 export const navSection = (name) => { const m = typeof name === "string" ? NAV_RE.exec(name) : null; return m ? m[1] : null; };
 
 /** Whether [id] is a section a screen can be on: the menu's destinations and the menu (Explorar is a route of its own). */
-export const isSection = (id) => id === "menu" || id === "col" || (id !== "explore" && SECTIONS.some((s) => s.id === id));
+export const isSection = (id) => id === "menu" || id === "col" || id === "world" || (id !== "explore" && SECTIONS.some((s) => s.id === id));
 
 /**
  * Kino's search: with `searchHere` (additive in apiVersion 35) `go.search` with an empty `q` opens it narrowed to this plugin with an
@@ -80,6 +80,22 @@ function refreshHolder(top, right) {
     children: [refreshButton()] };
 }
 
+/** "Los mundos": the name top left, search and menu top right, clear of Kino's Close; it scrolls with the page (immersive only). */
+export function worldsHeader(ctx) {
+  const c = caps(ctx);
+  const word = (key, text, extra = {}) => ({ type: "Text", key, style: "h5", bold: true, text, textEn: text, ...extra });
+  return { type: "Column", key: "wBar", children: [
+    { type: "Spacer", key: "wBarTop", h: snap(c.insets.top) },
+    { type: "Row", key: "wBarRow", crossAxisAlignment: "center", padding: { top: 16, bottom: 12, start: sp(16 + c.insets.left), end: sp(c.insets.right) }, children: [
+      word("wBarName", "FYLMO"), word("wBarTv", "TV", { color: "primary" }),
+      { type: "Spacer", key: "wBarGap", flex: 1 },
+      iconButton("searchButton", "search", "Buscar", "Search", searchGo(c)),
+      iconButton("menuButton", "more_vert", "Menú", "Menu", "nav.menu"),
+      { type: "SizedBox", key: "wBarClose", w: SIZES.find((x) => x >= SEARCH_RIGHT) },
+    ] },
+  ] };
+}
+
 /** The TV's top text nav; the active section is `selected`. "Más" opens the menu with the rest. */
 function tvNav(section, SEARCH) {
   const s = (id) => SECTIONS.find((x) => x.id === id);
@@ -104,7 +120,7 @@ function tvNav(section, SEARCH) {
  * `leading`: what the degraded phone bar's arrow does: a pushed page passes its own ("back"), else it is what the system Back does
  * (the root's `onBack`), else it leaves the screen.
  */
-export function shell(ctx, { section = "home", body, root = {}, inset = true, back = [], leading } = {}) {
+export function shell(ctx, { section = "home", body, root = {}, inset = true, back = [], leading, bare = false } = {}) {
   const c = caps(ctx);
   const SEARCH = searchGo(c);
   const tv = ctx && ctx.device === "tv";
@@ -118,7 +134,7 @@ export function shell(ctx, { section = "home", body, root = {}, inset = true, ba
     const content = inset ? [{ type: "Column", key: "cineBody", positioned: fill, children: [
       { type: "Spacer", key: "cineTop", h: snap(head) },
       { type: "Column", key: "cineContent", flex: 1, padding: { start: sp(insets.left), end: sp(insets.right), bottom: sp(insets.bottom) }, children: nodes }] }] : nodes;
-    const floating = tv
+    const floating = bare ? [] : tv
       ? [{ ...tvNav(section, SEARCH), positioned: { top: PILL_TOP + insets.top, left: 48 + insets.left, right: TV_RIGHT + insets.right } }]
       : [logoBadge(top, insets.left + 12), refreshHolder(top, insets.right + SEARCH_RIGHT + PILL_H + 8), searchHolder(top, insets.right + SEARCH_RIGHT, SEARCH)];
     // TV: a ramp over the backdrop behind the nav so its tabs read over a light picture; under the body (the head's title stays clear)
@@ -132,7 +148,8 @@ export function shell(ctx, { section = "home", body, root = {}, inset = true, ba
   const appBar = { type: "AppBar", mergeWithKinoBar: true, dense: true, divider: false,
     leading: { type: "IconButton", key: "close", icon: "arrow_back", ...twin("Atrás", "Back"), onPressed: leading || root.onBack || { go: { close: true } } },
     title: mark(32),
-    actions: [refreshButton(), iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
-      iconButton("settingsButton", "settings", "Ajustes", "Settings", "openSettings")] };
+    actions: bare ? [iconButton("searchButton", "search", "Buscar", "Search", SEARCH), iconButton("menuButton", "more_vert", "Menú", "Menu", "nav.menu")]
+      : [refreshButton(), iconButton("searchButton", "search", "Buscar", "Search", SEARCH),
+        iconButton("settingsButton", "settings", "Ajustes", "Settings", "openSettings")] };
   return { type: "Scaffold", ...root, appBar, body: { type: "Column", key: "cine", children: nodes } };
 }

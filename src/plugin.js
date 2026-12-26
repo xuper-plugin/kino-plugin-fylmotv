@@ -34,6 +34,8 @@ import { fourkView } from "./fourk/page.js";
 import { fourkList, fourkDetail, resolve4K, mergeFourk } from "./fourk/scraper.js";
 import { ensureColecciones, findColeccion, enrichColeccion } from "./data/colecciones.js";
 import { coleccionView } from "./ui/coleccion.js";
+import { ensureMundos, mundosStale } from "./data/mundos.js";
+import { worldView } from "./ui/mundos.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
 import { resolveRadio } from "./live/tunein.js";
@@ -729,6 +731,7 @@ async function catalogView(c, settings) {
   if (section === "tv" || section === "radio") return liveView(c, section);
   if (section === "4k") return fourkView(c);
   if (section === "col") return coleccionView(c);
+  if (section === "world") return worldView(c);
   const data = readHome();
   // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
   // (not after a failed read: its Retry banner is there)
@@ -980,13 +983,23 @@ export async function screenEvent(ev) {
       }
       case "close_screen":
         return { close: true };
-      case HOME_TICK:
-        // a tick with nothing to load only learns logos from TMDB (a few per tick)
-        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome() && !homeStale()) return { state: { homeLogo: await learnLogos() } };
-        try { await ensureLivePreview(); await ensureColecciones(); await loadHome(); return { state: { homeLoad: false, homeFailed: false, homeLogo: logosWanted() } }; } catch (e) {
-          try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
-          return { state: { homeLoad: false, homeFailed: true } };
+      case HOME_TICK: {
+        // mundos.json.gz: the screen already drew the stored copy; a tick that was only for it ends here
+        const st = (ev && ev.state) || {};
+        const w = {};
+        if (ev.device !== "tv" && !st.worldsTried && mundosStale()) {
+          await ensureMundos();
+          w.worldsTried = true;
+          if (!st.homeLoad && !st.homeLogo && readHome() && !homeStale()) return { state: w };
         }
+        // a tick with nothing to load only learns logos from TMDB (a few per tick)
+        if (ev.state && ev.state.homeLogo && !ev.state.homeLoad && readHome() && !homeStale()) return { state: { ...w, homeLogo: await learnLogos() } };
+        try { await ensureLivePreview(); await ensureColecciones(); await loadHome(); return { state: { ...w, homeLoad: false, homeFailed: false, homeLogo: logosWanted() } }; } catch (e) {
+          try { kino.log("home failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
+          return { state: { ...w, homeLoad: false, homeFailed: true } };
+        }
+      }
+      case "wPage": return { state: { heroAt: Math.max(0, int(ev.value !== undefined ? ev.value : ev.arg)) } };
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": { // the timer of a live page with no list yet: loads it
@@ -1010,6 +1023,10 @@ export async function screenEvent(ev) {
         } catch { return { state: { fourkDetailFailed: true } }; }
       case "fourkBack": return { state: { fourkDetail: null, fourkDetailFailed: false } };
       default:
+        if (typeof name === "string" && /^(world|day)\.[A-Za-z0-9_-]+$/.test(name)) { // a world's page, or a day collection's
+          const [kind, id] = name.split(".");
+          return { state: { section: "world", world: kind === "world" ? id : "", day: kind === "day" ? id : "" } };
+        }
         if (name === "nav" && typeof ev.value === "string") return screenEvent({ ...ev, name: "nav." + ev.value }); // the TV's tabs
         if (typeof name === "string" && name.startsWith("liveCat.")) return { state: { liveCat: name.slice(8), liveQuery: "", livePage: 0 } };
         if (typeof name === "string" && /^col\.[A-Za-z0-9._~-]+$/.test(name)) { // a collection's page; its tile's id is slug()ed, so match by that
