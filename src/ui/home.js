@@ -114,7 +114,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
   const tv = !!(ctx && ctx.device === "tv");
   const inicio = section === "home" && !tv;
   // mundos.json.gz is asked for by the load timer too, once per screen, when the copy is old or missing
-  const ask = inicio && !state.worldsTried && !state.homeFailed && mundosStale();
+  const ask = section === "home" && !state.worldsTried && !state.homeFailed && mundosStale();
   const worlds = inicio ? readMundos() : null;
   const slides = data && !worlds ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;

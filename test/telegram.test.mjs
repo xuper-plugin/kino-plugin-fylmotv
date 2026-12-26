@@ -102,7 +102,7 @@ test("Ingresar never shows the Telegram welcome; the next opening over the drawn
   assert.deepEqual(checkScreenAnswer(JSON.parse(JSON.stringify(j)), "es", {}).dropped, []);
 });
 
-test("TV: the welcome is the home (16:9 picture, Continuar focused), then the home keeps every node with the FAB", async () => {
+test("TV: the welcome is the home (16:9 picture, Continuar focused), then the home, with no FAB", async () => {
   fresh();
   const state = await toHome((await ev("pwEnter", {}, "tv")).state);
   const later = await ev("open", state, "tv");
@@ -114,7 +114,7 @@ test("TV: the welcome is the home (16:9 picture, Continuar focused), then the ho
   assert.deepEqual(checkScreenTree(JSON.parse(JSON.stringify(welcome)), "es", undefined, { apiVersion: manifest.apiVersion }).dropped, []);
   const closed = await evArg("tgJoin", st, "close", "tv");
   const home = await screen({ state: { ...st, ...closed.state }, device: "tv", installed, route: main });
-  assert.equal(home.floatingActionButton.key, "tgFab");
+  assert.equal(home.floatingActionButton, undefined, "no floating button on a TV");
   assert.deepEqual(checkScreenTree(JSON.parse(JSON.stringify(home)), "es", undefined, { apiVersion: manifest.apiVersion }).dropped, []);
 });
 

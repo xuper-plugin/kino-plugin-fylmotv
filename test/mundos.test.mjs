@@ -105,20 +105,20 @@ test("the file: raw copy, kept in storage, stale after 6 h, a failed read leaves
   assert.equal((await ensureMundos()).worlds.length, 11, "offline");
 });
 
-test("without the file Inicio is today's; the tick asks for it once, and never on the TV", async () => {
+test("without the file Inicio is today's; the tick asks for it once, on the phone and on the TV", async () => {
   reset();
   const t = homeView(ctx(), home());
   assert.ok(find(t, "navChips") && !find(t, "wMosaic"));
   assert.equal(t.every.event, "homeTick");
   assert.ok(!homeView(ctx({ worldsTried: true }), home()).every);
-  assert.ok(!homeView({ ...ctx(), device: "tv" }, home()).every);
-  const tv = JSON.stringify(homeView({ ...ctx(), device: "tv" }, home()));
-  file = full(); await ensureMundos();
-  assert.equal(JSON.stringify(homeView({ ...ctx(), device: "tv" }, home())), tv, "the TV's Home does not change");
   reset();
-  const out = await screenEvent({ name: "homeTick", state: {} });
-  assert.equal(out.state.worldsTried, true);
-  assert.ok(hits.some((u) => /mundos/.test(u)));
+  for (const device of ["phone", "tv"]) {
+    hits = [];
+    const out = await screenEvent({ name: "homeTick", state: {}, device });
+    assert.equal(out.state.worldsTried, true);
+    assert.ok(hits.some((u) => /mundos/.test(u)), device);
+    reset();
+  }
 });
 
 test("hero: fresh with its pill and badge; fewer than 3 are filled with Tendencias; each page draws its poster between the two beside it", async () => {
@@ -144,9 +144,11 @@ test("Inicio's order, no chips, and within the limits with everything full", asy
   const state = { worldsTried: true, importing: true, importTotal: 10 };
   globalThis.__realPin = true;
   const t = homeView(ctx(state), home());
-  assert.deepEqual(find(t, "home-scroll").children.map((n) => n.key), ["wBar", "wHero", "homeRows", "home-scrollEnd"]);
-  assert.deepEqual(find(t, "homeRows").children.map((n) => n.key), ["importing", "rail-seen", "wMosaic", "home-pin", "wDaily", "rail-live_tv", "rail-home_4",
-    "rail-world_kdramas", "rail-world_anime", "rail-world_ghibli", "colecciones", "rail-live_radio", "rail-home_5"]);
+  assert.equal(find(t, "home-scroll").type, "ListView");
+  assert.deepEqual(find(t, "home-scroll").items.map((n) => n.key), ["wBar", "wHeroRow", "importing", "rail-seen", "wMosaic", "home-pin", "wDaily", "rail-live_tv",
+    "rail-home_4", "rail-world_kdramas", "rail-world_anime", "rail-world_ghibli", "colecciones", "rail-live_radio", "rail-home_5", "home-scrollEnd"]);
+  assert.ok(!nodes(t).some((n) => n.type === "Image" && n.onTap), "Kino takes no press on an Image");
+  assert.equal(find(t, "wDayBgBox").onTap, "day." + dayOf(readMundos()).id);
   assert.ok(!find(t, "navChips") && !find(t, "headerLogo"));
   assert.equal(find(t, "w-anime").onTap, "world.anime");
   valid(t, "home immersive");

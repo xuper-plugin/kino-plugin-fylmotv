@@ -23,7 +23,7 @@ const pct = (v) => `${Math.min(100, Math.round(v * 1e6) / 1e4)}%`;
 /** The place x, y, w, h (in the drawing's dp) in a Stack that draws W x H of it: shares, so it scales with the phone's width. */
 const place = (x, y, w, h, W, H) => ({ left: pct(x / W), top: pct(y / H), width: pct(w / W), height: pct(h / H) });
 /** The cards the person has not seen fail lately. */
-const shown = () => { let h; try { h = hiddenSet(); } catch { h = new Set(); } return (c) => !h.has(c.id.slice(1)); };
+export const shown = () => { let h; try { h = hiddenSet(); } catch { h = new Set(); } return (c) => !h.has(c.id.slice(1)); };
 
 /** `{ card, badge?, label, labelEn }`: the newest of each world, filled up to 3 with Tendencias. */
 export function heroItems(m, data) {
@@ -108,7 +108,7 @@ function mosaic(worlds) {
       ...spots.map(([w, x, top, width, height, opts]) => tile(w, place(x, top, width, height, FULL, H), width, height, opts))] }] };
 }
 
-const lowerFirst = (s) => (s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s);
+export const lowerFirst = (s) => (s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s);
 /** The collection of the day: its picture (380 x 170), and its posters mounted 58 dp over it. */
 function daily(c, ok) {
   const poster = (t) => ({ type: "Stack", key: "wDay-" + t.id, radius: "medium", border: { width: 2, color: "onPrimary" }, onTap: titleGo(t), children: [
@@ -117,7 +117,9 @@ function daily(c, ok) {
     { type: "Text", key: "wDayT", style: "h3", bold: true, ...twin("Colección del día: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
     { type: "Stack", key: "wDayBox", ...PHONE, children: [
       img("wDayH", CLEAR, "", FULL, 286),
-      img("wDayBg", c.backdrop, c.title, FULL, 170, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0 } }),
+      // the press is on a box around the picture: Kino takes none on an Image
+      { type: "Stack", key: "wDayBgBox", radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0 },
+        children: [img("wDayBg", c.backdrop, c.title, FULL, 170, { radius: "large" })] },
       { type: "SingleChildScrollView", key: "wDayRow", direction: "horizontal", gap: 8, padding: { start: 12, end: 12 }, positioned: { top: pct(112 / 286), left: 0, right: 0 },
         children: c.items.filter(ok).slice(0, 10).map(poster) },
     ] },
@@ -162,12 +164,15 @@ const scroll = (c, key, children) => ({ type: "SingleChildScrollView", key, ...(
 export function worldsBody(ctx, m, data, { line = [], top = [], tail = [] } = {}) {
   const c = caps(ctx);
   const slides = heroItems(m, data);
-  return scroll(c, "home-scroll", [
+  const { start, end } = sides(c);
+  // a list: Kino draws only what shows. It loads four pictures at a time, first come first served: with every row drawn at once the
+  // hero stayed grey for seconds. A list places no item across itself: a Column does it for the hero.
+  return { type: "ListView", key: "home-scroll", ...(c.immersive ? { positioned: FILL } : { flex: 1 }), items: [
     ...(c.immersive ? [worldsHeader(ctx)] : []),
-    ...(slides.length ? [hero(slides)] : []),
-    { type: "Column", key: "homeRows", gap: 16, padding: { ...sides(c), top: 16 }, crossAxisAlignment: "stretch",
-      children: [...line, ...rows(m, data, shown(), top), ...tail] },
-  ]);
+    ...(slides.length ? [{ type: "Column", key: "wHeroRow", fill: true, children: [hero(slides)] }] : []),
+    ...[...line, ...rows(m, data, shown(), top), ...tail].map((n) => ({ ...n, fill: true, margin: { top: 16, start, end } })),
+    { type: "Spacer", key: "home-scrollEnd", h: snap(c.insets.bottom + 16) },
+  ] };
 }
 
 /** The page of a world (state.world) or of a day collection (state.day): its picture with the title, then its rows, or a grid. */

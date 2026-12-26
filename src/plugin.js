@@ -36,6 +36,7 @@ import { ensureColecciones, findColeccion, enrichColeccion } from "./data/colecc
 import { coleccionView } from "./ui/coleccion.js";
 import { ensureMundos, mundosStale } from "./data/mundos.js";
 import { worldView } from "./ui/mundos.js";
+import { worldTvView } from "./ui/mundosTv.js";
 import { resolvePluto } from "./live/pluto.js";
 import { resolvePublicIptv } from "./live/publicIptv.js";
 import { resolveRadio } from "./live/tunein.js";
@@ -731,7 +732,7 @@ async function catalogView(c, settings) {
   if (section === "tv" || section === "radio") return liveView(c, section);
   if (section === "4k") return fourkView(c);
   if (section === "col") return coleccionView(c);
-  if (section === "world") return worldView(c);
+  if (section === "world") return c.device === "tv" ? worldTvView(c) : worldView(c);
   const data = readHome();
   // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
   // (not after a failed read: its Retry banner is there)
@@ -988,7 +989,7 @@ export async function screenEvent(ev) {
         const st = (ev && ev.state) || {};
         const w = {};
         let worlds = null;
-        if (ev.device !== "tv" && !st.worldsTried && mundosStale()) {
+        if (!st.worldsTried && mundosStale()) {
           worlds = ensureMundos();
           w.worldsTried = true;
           if (!st.homeLoad && !st.homeLogo && readHome() && !homeStale()) { await worlds; return { state: w }; }
@@ -1042,6 +1043,9 @@ export async function screenEvent(ev) {
           const sec = navSection(name);
           const out = await navigate(ev, sec);
           return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !(await ensureLive(sec)) } };
+        }
+        if (name === "nav.home" && ev.device === "tv" && ev.state && ev.state.section === "world") { // Back: the focus on what was open
+          return { ...(await navigate(ev, "home")), focus: ev.state.day ? "wDayAll" : "w-" + ev.state.world };
         }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {

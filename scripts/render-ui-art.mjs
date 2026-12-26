@@ -49,7 +49,7 @@ function png(w, h, palette, pixel) {
 const dataUrl = (buf) => "data:image/png;base64," + buf.toString("base64");
 
 /** A ramp of alpha over `stops` ([[position 0..1, alpha 0..1], ...]) in colour BG. `across`: along x (else along y). */
-function ramp(w, h, stops, across) {
+function ramp(w, h, stops, across, rgb = BG) {
   const at = (t) => {
     for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) { const [a, p] = stops[i - 1], [b, q] = stops[i]; return p + ((q - p) * (t - a)) / (b - a || 1); }
     return stops[stops.length - 1][1];
@@ -57,7 +57,7 @@ function ramp(w, h, stops, across) {
   const n = across ? w : h;
   const alphas = Array.from({ length: n }, (_, i) => Math.round(at(n === 1 ? 0 : i / (n - 1)) * 255));
   const levels = [...new Set(alphas)].sort((a, b) => a - b);
-  return png(w, h, levels.map((a) => [...BG, a]), (x, y) => levels.indexOf(alphas[across ? x : y]));
+  return png(w, h, levels.map((a) => [...rgb, a]), (x, y) => levels.indexOf(alphas[across ? x : y]));
 }
 
 // ---- the digits: strokes (centre lines in a 40 x 80 box) thickened to a rounded stroke, with an outline around ----
@@ -110,6 +110,21 @@ function number(text) {
   return { url: dataUrl(png(w, h, palette, (x, y) => used.indexOf(cell[y * w + x]))), aspect: `${w}:${h}` };
 }
 
+/**
+ * The TV entry of "Los mundos" (960 x 356 of a 960 x 540 screen, at a quarter): radial-gradient(circle at 73% 38%, #0c5a47, #000 58%),
+ * clear at its foot so it meets the page with no line. 32 shades by 8 alphas: the 256 of an indexed PNG.
+ */
+function tvGlow() {
+  const shade = (i) => [0x0c, 0x5a, 0x47].map((v) => Math.round((v * i) / 31));
+  const palette = Array.from({ length: 256 }, (_, i) => [...shade(i >> 3), Math.round(((i & 7) * 255) / 7)]);
+  const cx = 0.73 * 960, cy = 0.38 * 540, r = 0.58 * Math.hypot(cx, 540 - cy);
+  return dataUrl(png(240, 89, palette, (x, y) => {
+    const glow = 1 - Math.min(1, Math.hypot(x * 4 + 2 - cx, y * 4 + 2 - cy) / r);
+    const solid = Math.min(1, (356 - (y * 4 + 2)) / 100);
+    return (Math.round(glow * 31) << 3) | Math.round(Math.max(0, solid) * 7);
+  }));
+}
+
 /** What src/ui/art.js holds. */
 export function art() {
   const scrimDown = dataUrl(ramp(1024, 64, [[0, 0], [0.7, 1], [1, 1]], false));
@@ -122,6 +137,9 @@ export function art() {
     `export const SCRIM_DOWN = ${JSON.stringify(scrimDown)};`,
     `export const SCRIM_TOP = ${JSON.stringify(scrimTop)};`,
     `export const SCRIM_RIGHT = ${JSON.stringify(scrimRight)};`,
+    `export const TV_GLOW = ${JSON.stringify(tvGlow())};`,
+    // the veil over the TV's faint backdrop: black, 0.67 at the top to 0.8 at the bottom
+    `export const TV_VEIL = ${JSON.stringify(dataUrl(ramp(4, 64, [[0, 0.67], [1, 0.8]], false, [0, 0, 0])))};`,
     "export const NUMBERS = [",
     ...numbers.map((n) => `  [${JSON.stringify(n.url)}, ${JSON.stringify(n.aspect)}],`),
     "];",

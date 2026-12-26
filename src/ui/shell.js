@@ -45,7 +45,7 @@ export const isSection = (id) => id === "menu" || id === "col" || id === "world"
  * Kino's search: with `searchHere` (additive in apiVersion 35) `go.search` with an empty `q` opens it narrowed to this plugin with an
  * empty box; an older Kino drops an empty `q`, so it gets Kino's plain search screen.
  */
-const searchGo = (c) => {
+export const searchGo = (c) => {
   let ready = true;
   try { ready = status().ready; } catch { /* no kino (a bare unit test of the frame): search as usual */ }
   if (!ready) return "searchWait"; // the catalog is not whole: search() answers nothing, the event says so in a toast
