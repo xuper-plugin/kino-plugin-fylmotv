@@ -55,16 +55,16 @@ export const WORLDS = [
     tv("apple", "Series de Apple TV+", "Apple TV+ series", { with_networks: "2552" }),
   ] },
   { id: "navidad", title: "Navidad", titleEn: "Christmas", cover: ["movie", 771], season: true, rows: [movie("peliculas", "Películas de Navidad", "Christmas movies", { with_keywords: "207317" })] },
-  { id: "terror", title: "Terror", titleEn: "Horror", offSeason: true, rows: [
+  { id: "terror", title: "Terror", titleEn: "Horror", cover: ["movie", 138843], offSeason: true, rows: [
     movie("terror", "Terror", "Horror", { with_genres: "27", ...VOTES }),
     movie("zombis", "Zombis", "Zombies", { with_keywords: "12377" }),
   ] },
-  { id: "corea", title: "Cine coreano", titleEn: "Korean movies", rows: [movie("peliculas", "Películas", "Movies", { ...KO, ...VOTES })] },
-  { id: "clasicos", title: "Clásicos", titleEn: "Classics", rows: [
+  { id: "corea", title: "Cine coreano", titleEn: "Korean movies", cover: ["movie", 496243], rows: [movie("peliculas", "Películas", "Movies", { ...KO, ...VOTES })] },
+  { id: "clasicos", title: "Clásicos", titleEn: "Classics", cover: ["movie", 329], rows: [
     movie("90", "Los 90", "The 90s", years(1990, 1999)),
     movie("80", "Los 80", "The 80s", years(1980, 1989)),
   ] },
-  { id: "novelas", title: "Novelas", titleEn: "Telenovelas", rows: [
+  { id: "novelas", title: "Novelas", titleEn: "Telenovelas", cover: ["tv", 16286], rows: [
     tv("colombia", "Novelas colombianas", "Colombian telenovelas", { with_origin_country: "CO" }),
     tv("mexico", "Novelas mexicanas", "Mexican telenovelas", { with_origin_country: "MX", with_genres: "10766|18" }),
   ] },
@@ -173,26 +173,49 @@ export async function loadCatalog({ keyHex, fetch = globalThis.fetch, log = () =
 
 /** discover(kind, params, page, days) -> { parts: [tmdb ids], pages }, 3 tries. The error never carries the address (it has the key). */
 export function makeDiscover({ tmdb, central = null, fetch = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  const ask = async (kind, query) => {
+  const get = async (what, query) => {
     let status = "";
     for (let i = 1; i <= 3; i++) {
       try {
         if (central) await central.t.slot(central.db); // one request every 260 ms for every generator on famili
-        const r = await fetch(`https://api.themoviedb.org/3/discover/${kind}?${new URLSearchParams({ api_key: tmdb, ...query })}`, { signal: AbortSignal.timeout(30000) });
+        const r = await fetch(`https://api.themoviedb.org/3/${what}?${new URLSearchParams({ api_key: tmdb, ...query })}`, { signal: AbortSignal.timeout(30000) });
         if (!r.ok) throw new Error(String(r.status));
-        const d = await r.json();
-        return { parts: (d.results || []).map((x) => x.id), pages: d.total_pages || 1 };
+        return await r.json();
       } catch (e) { status = /^\d+$/.test(e.message) ? e.message : e.name; }
       if (i < 3) await wait(1000 * i);
     }
-    throw new Error(`TMDB discover/${kind}: ${status}`);
+    throw new Error(`TMDB ${what}: ${status}`);
   };
-  return async (kind, params, page, days = 7) => {
+  const ask = async (kind, query) => {
+    const d = await get(`discover/${kind}`, query);
+    return { parts: (d.results || []).map((x) => x.id), pages: d.total_pages || 1 };
+  };
+  /** A title's best backdrop with no words on it (TMDB's own path), or "" when it has none. */
+  const cleanBackdrop = async (kind, id) => {
+    const best = async () => {
+      const d = await get(`${kind}/${id}/images`, { include_image_language: "null" });
+      return { path: ((d.backdrops || []).sort((a, b) => b.vote_average - a.vote_average || b.vote_count - a.vote_count)[0] || {}).file_path || "" };
+    };
+    return (central ? (await central.t.cachedList(central.db, `clean-backdrop:${kind}/${id}`, best, { maxAgeDays: 30 })).doc : await best()).path;
+  };
+  return Object.assign(async (kind, params, page, days = 7) => {
     const query = { language: "es-MX", ...params, page: String(page) };
     if (!central) return ask(kind, query);
     const key = `discover:${kind}?${new URLSearchParams(Object.entries(query).sort())}`;
     return (await central.t.cachedList(central.db, key, () => ask(kind, query), { maxAgeDays: days })).doc;
-  };
+  }, { cleanBackdrop });
+}
+
+/** The picture of a world or a day collection: the first of [cards] whose title no other uses, clean when TMDB has one. */
+async function pictureOf(cards, used, discover, log) {
+  const c = cards.find((x) => x && x.backdrop && !used.has(x.ref));
+  if (!c) return undefined;
+  used.add(c.ref);
+  try {
+    const path = discover.cleanBackdrop && await discover.cleanBackdrop(c.kind === "series" ? "tv" : "movie", c.ids.tmdb);
+    if (path) return IMG + "w780" + path;
+  } catch (e) { log(`picture of ${c.ref}: ${e.message}`); }
+  return c.backdrop;
 }
 
 // ---- the pieces ----
@@ -214,7 +237,7 @@ async function collect(q, by, discover, log, label) {
   return [...out.values()];
 }
 
-export async function buildWorlds({ by, discover, now = Date.now(), log = () => {} }) {
+export async function buildWorlds({ by, discover, now = Date.now(), log = () => {}, used = new Set() }) {
   const xmas = isChristmas(now), worlds = [];
   for (const w of WORLDS) {
     if ((w.season && !xmas) || (w.offSeason && xmas)) continue;
@@ -227,19 +250,19 @@ export async function buildWorlds({ by, discover, now = Date.now(), log = () => 
     if (rows[0]?.id !== w.rows[0].id) continue;
     const cover = w.cover && by[w.cover[0] === "tv" ? "s" : "m"].get(w.cover[1]);
     const all = rows.flatMap((r) => r.items);
-    const backdrop = cover?.backdrop || all.find((c) => c.backdrop)?.backdrop;
+    const backdrop = await pictureOf([cover, ...all], used, discover, log);
     if (!backdrop) { log(`${w.id} skipped: no backdrop`); continue; }
     worlds.push({ id: w.id, title: w.title, titleEn: w.titleEn, ...(w.sub && { sub: w.sub, subEn: w.subEn }), poster: cover?.poster || all[0].poster, backdrop, rows });
   }
   return worlds;
 }
 
-export async function buildDaily({ by, discover, log = () => {} }) {
+export async function buildDaily({ by, discover, log = () => {}, used = new Set() }) {
   const daily = [];
   for (const q of DAILY) {
     const items = await collect(q, by, discover, log, `day/${q.id}`);
-    const backdrop = items.find((c) => c.backdrop)?.backdrop;
-    if (items.length >= MIN_DAILY && backdrop) daily.push({ id: q.id, title: q.title, titleEn: q.titleEn, backdrop, items });
+    const backdrop = items.length >= MIN_DAILY && await pictureOf(items, used, discover, log);
+    if (backdrop) daily.push({ id: q.id, title: q.title, titleEn: q.titleEn, backdrop, items });
   }
   return daily;
 }
@@ -280,10 +303,11 @@ export async function run({ out, keyHex, tmdb, central = null, fetch = globalThi
   const by = cardMap(await loadCatalog({ keyHex, fetch, log }));
   log(`catalog: ${by.m.size} movies, ${by.s.size} series with a TMDB id and a poster`);
   const discover = makeDiscover({ tmdb, central, fetch, wait });
-  const worlds = await buildWorlds({ by, discover, now, log });
+  const used = new Set();
+  const worlds = await buildWorlds({ by, discover, now, log, used });
   const fresh = await buildFresh({ worlds, by, discover, now, log });
   if (worlds.length < MIN_WORLDS || !fresh.length) { log(`not written: ${worlds.length} worlds, ${fresh.length} fresh`); return false; }
-  const daily = await buildDaily({ by, discover, log });
+  const daily = await buildDaily({ by, discover, log, used });
   writeFileSync(out + ".tmp", gzipSync(JSON.stringify({ v: 1, at: now, fresh, worlds, daily })));
   renameSync(out + ".tmp", out);
   log(`mundos: ${worlds.length} worlds, ${fresh.length} fresh, ${daily.length} daily -> ${out}`);
