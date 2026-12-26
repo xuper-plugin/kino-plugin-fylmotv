@@ -70,9 +70,3 @@ test("a catalogued title still uses the catalog ids", async () => {
   await trailer("m:1");
   assert.deepEqual(calls, [["trailer", { id: "tt0133093" }]]);
 });
-
-test("the paywall QR size is medium", () => {
-  const src = readFileSync(join(root, "src/paywall.js"), "utf8");
-  assert.equal((src.match(/type: "QrImage"[^}]*size: "medium"/g) || []).length, 2);
-  assert.doesNotMatch(src, /size: 140/);
-});

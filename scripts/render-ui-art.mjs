@@ -3,12 +3,15 @@
 //   SCRIM_TOP    1024 x 64     vertical ramp, #0B0A10 (0.88) at the top to transparent at the bottom (TV: behind the top nav)
 //   SCRIM_RIGHT  64 x 256    horizontal ramp, #0B0A10 at the left to transparent at the right (TV backdrop)
 //   NUMBERS      "1" to "10" outlined digits (outline #10BD8E, fill #0B0A10), for the Top 10
-// Node built-ins only (zlib). Run `node scripts/render-ui-art.mjs` to rewrite src/ui/art.js; the test compares it with this output.
+// Node built-ins only (the welcome's lettered pictures, at the end, also need Chrome). Run `node scripts/render-ui-art.mjs` to rewrite
+// src/ui/art.js and src/ui/artPass.js; the test compares art.js with this output.
 // The scrims are wide (or tall) on purpose: Kino's Image has `cover` and `contain` but no stretch, and a ramp whose lines are all
 // the same looks the same however `cover` crops it, so it fills any box.
-import { deflateSync } from "node:zlib";
-import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { deflateSync, inflateSync } from "node:zlib";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const BG = [0x0b, 0x0a, 0x10];
@@ -147,6 +150,121 @@ export function art() {
   ].join("\n");
 }
 
+// ---- the welcome's lettered pictures (src/paywall.js): Chrome screenshots of one HTML sheet of fixed cells, into src/ui/artPass.js ----
+
+const CHROME = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const SCALE = 1.5; // pixels per dp: 2 doubles the bytes of the bundle
+
+/** Chrome's screenshot (8-bit RGB or RGBA) as `{ w, h, px }`, px RGBA. */
+function decode(buf) {
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), bpp = buf[25] === 6 ? 4 : 3, stride = w * bpp;
+  const idat = [];
+  for (let at = 8; at < buf.length; at += 12 + buf.readUInt32BE(at)) if (buf.toString("ascii", at + 4, at + 8) === "IDAT") idat.push(buf.subarray(at + 8, at + 8 + buf.readUInt32BE(at)));
+  const raw = inflateSync(Buffer.concat(idat));
+  const data = Buffer.alloc(stride * h);
+  const paeth = (a, b, c) => { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < stride; x++) {
+    const filter = raw[y * (stride + 1)], at = y * stride + x;
+    const a = x >= bpp ? data[at - bpp] : 0, b = y ? data[at - stride] : 0, c = y && x >= bpp ? data[at - stride - bpp] : 0;
+    data[at] = raw[y * (stride + 1) + 1 + x] + [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter];
+  }
+  const px = Buffer.alloc(w * h * 4, 255);
+  for (let i = 0; i < w * h; i++) data.copy(px, i * 4, i * bpp, i * bpp + bpp);
+  return { w, h, px };
+}
+
+/** The w x h (dp) cell of the sheet at [y0] dp, its colours cut to [max] by median cut (weighted by alpha-premultiplied colour). */
+function crop(sheet, y0, w, h, max) {
+  const W = Math.round(w * SCALE), H = Math.round(h * SCALE), seen = new Map(), keys = new Int32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((y + Math.round(y0 * SCALE)) * sheet.w + x) * 4;
+    const a = sheet.px[i + 3], v = a ? [sheet.px[i], sheet.px[i + 1], sheet.px[i + 2], a] : [0, 0, 0, 0];
+    const k = ((v[0] << 24) | (v[1] << 16) | (v[2] << 8) | v[3]) | 0;
+    keys[y * W + x] = k;
+    const e = seen.get(k);
+    if (e) e.n++; else seen.set(k, { k, v, p: [(v[0] * a) / 255, (v[1] * a) / 255, (v[2] * a) / 255, a], n: 1 });
+  }
+  const spread = (box) => {
+    let best = [0, 0];
+    for (let c = 0; c < 4; c++) {
+      let lo = 255, hi = 0;
+      for (const e of box) { lo = Math.min(lo, e.p[c]); hi = Math.max(hi, e.p[c]); }
+      if (hi - lo > best[0]) best = [hi - lo, c];
+    }
+    return best;
+  };
+  // the clear pixels keep an entry of their own, so nothing faint is averaged into them
+  const boxes = [[...seen.values()].filter((e) => e.p[3]), [...seen.values()].filter((e) => !e.p[3])].filter((b) => b.length);
+  const info = boxes.map(spread);
+  while (boxes.length < max) {
+    let at = -1;
+    for (let i = 0; i < boxes.length; i++) if (boxes[i].length > 1 && (at < 0 || info[i][0] > info[at][0])) at = i;
+    if (at < 0 || info[at][0] < 2) break;
+    const c = info[at][1], box = boxes[at].sort((a, b) => a.p[c] - b.p[c]);
+    const total = box.reduce((n, e) => n + Math.sqrt(e.n), 0);
+    let cut = 0;
+    for (let sum = 0; cut < box.length - 1 && sum < total / 2; cut++) sum += Math.sqrt(box[cut].n);
+    const a = box.slice(0, cut || 1), b = box.slice(cut || 1);
+    boxes[at] = a; info[at] = spread(a); boxes.push(b); info.push(spread(b));
+  }
+  const index = new Map();
+  const palette = boxes.map((box, i) => {
+    const n = box.reduce((s, e) => s + e.n, 0);
+    for (const e of box) index.set(e.k, i);
+    const p = [0, 1, 2, 3].map((c) => box.reduce((s, e) => s + e.p[c] * e.n, 0) / n);
+    return p[3] < 1 ? [0, 0, 0, 0] : [...p.slice(0, 3).map((x) => Math.min(255, Math.round((x * 255) / p[3]))), Math.round(p[3])];
+  });
+  return dataUrl(png(W, H, palette, (x, y) => index.get(keys[y * W + x])));
+}
+
+const PASS = { w: 404, h: 464, max: 28 }, GO = { w: 200, h: 40, max: 8 };
+const WORDS = [["PASAPORTE", "Empezar el viaje"], ["PASSPORT", "Start the trip"]]; // es, en
+const stamp = (css, text) => `<div style="position:absolute;font-weight:800;border:3px solid currentColor;white-space:nowrap;opacity:.9;${css}">${text}</div>`;
+const tilt = "transform:rotate(-3deg)";
+/** The passport of the drawing: 286 x 398 at (59, 16) of its cell, the room around it for the stamps' corners and the shadow. */
+const passport = (word, only) => `<div style="position:absolute;left:59px;top:16px;width:286px;height:398px;border-radius:20px;background:linear-gradient(150deg,#0f6b54,#06392d);border:2px solid #2fe0ad66;box-shadow:0 8px 0 #0007,0 16px 0 #0003;${tilt}"></div>
+<div style="position:absolute;left:75px;top:32px;width:254px;height:366px;border-radius:12px;border:1px solid #9ff0d655;${tilt}"></div>
+<div style="position:absolute;left:0;right:0;top:60px;text-align:center;${tilt}"><div style="font-size:13px;letter-spacing:5px;font-weight:700;color:#9ff0d6;visibility:${only ? "visible" : "hidden"}">${word}</div><div style="font-size:30px;font-weight:800;margin-top:4px">FYLMO<span style="color:#2fe0ad">TV</span></div>
+<svg width="136" height="136" viewBox="0 0 136 136" style="margin:14px auto 0;display:block" fill="none" stroke="#9ff0d6" stroke-width="3"><circle cx="68" cy="68" r="56"/><ellipse cx="68" cy="68" rx="26" ry="56"/><path d="M12 68h112M20 40h96M20 96h96"/><path d="M56 50v36l30-18z" fill="#2fe0ad" stroke="none"/></svg></div>
+${stamp("left:92px;top:294px;font-size:15px;color:#ffd36b;border-radius:8px;padding:4px 10px;transform:rotate(-14deg)", "K-DRAMAS")}
+${stamp("left:206px;top:282px;width:92px;height:92px;border-radius:92px;font-size:15px;color:#ff8fa3;text-align:center;line-height:84px;transform:rotate(12deg)", "ANIME")}
+${stamp("left:112px;top:344px;font-size:14px;color:#7fc4ff;border-radius:30px;padding:4px 12px;transform:rotate(6deg)", "MARVEL")}`;
+/** The words of the big button, dark on its green: Kino draws a Text on a primary box in white only. */
+const go = (text) => `<div style="text-align:center;font-size:18px;font-weight:700;line-height:40px;color:#00130d">${text}</div>`;
+
+function lettered() {
+  const list = [];
+  let y = 0;
+  const add = (size, html) => { list.push({ ...size, y, html }); y += size.h + 4; };
+  add(PASS, passport(WORDS[0][0]));
+  // the passport's word alone, on a clear cell of the same size: two whole passports would not fit the bundle
+  for (const [word] of WORDS) add({ ...PASS, max: 8 }, `<style>.w${y} *{visibility:hidden}.w${y} .word{visibility:visible}</style><div class="w${y}">${passport(word, true).replace('<div style="font-size:13px', '<div class="word" style="font-size:13px')}</div>`);
+  for (const [, text] of WORDS) add(GO, go(text));
+  const dir = mkdtempSync(join(tmpdir(), "fy-art-"));
+  writeFileSync(join(dir, "sheet.html"), `<!doctype html><meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}body{font-family:"Segoe UI",Roboto,sans-serif;color:#fff;width:404px}</style>${
+    list.map((c) => `<div style="position:absolute;left:0;top:${c.y}px;width:${c.w}px;height:${c.h}px;overflow:hidden">${c.html}</div>`).join("")}`);
+  execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000", `--force-device-scale-factor=${SCALE}`,
+    `--window-size=500,${y}`, `--screenshot=${join(dir, "sheet.png")}`, pathToFileURL(join(dir, "sheet.html")).href], { stdio: "ignore" });
+  const sheet = decode(readFileSync(join(dir, "sheet.png")));
+  rmSync(dir, { recursive: true, force: true });
+  return list.map((c) => crop(sheet, c.y, c.w, c.h, c.max));
+}
+
+/** What src/ui/artPass.js holds: [es, en] of each. */
+export function passArt() {
+  const [pass, es, en, goEs, goEn] = lettered();
+  return [
+    "// Generated by scripts/render-ui-art.mjs (node scripts/render-ui-art.mjs, needs Chrome). Do not edit by hand.",
+    "// The welcome's passport, its word to lay over it and the words of its button, [es, en].",
+    `export const PASSPORT = ${JSON.stringify(pass)};`,
+    `export const PASSPORT_WORD = ${JSON.stringify([es, en])};`,
+    `export const GO = ${JSON.stringify([goEs, goEn])};`,
+    "",
+  ].join("\n");
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  writeFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "art.js"), art());
+  const ui = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui");
+  writeFileSync(join(ui, "art.js"), art());
+  writeFileSync(join(ui, "artPass.js"), passArt());
 }
