@@ -3761,6 +3761,21 @@ function frame(c, root, picture, children) {
     { type: "SingleChildScrollView", key: "tvPage", gap: 0, positioned: FILL3, children: [...children, { type: "Spacer", key: "tvEnd", h: 24 }] }
   ] } };
 }
+function openOn(key, tree) {
+  const all = [];
+  const walk = (n) => {
+    all.push(n);
+    for (const x of n.children || []) walk(x);
+    if (n.body) walk(n.body);
+  };
+  walk(tree);
+  const target = key && all.find((n) => n.key === key && n.onTap);
+  if (target) {
+    for (const n of all) delete n.autofocus;
+    target.autofocus = true;
+  }
+  return tree;
+}
 function mundosTvView(ctx, m, data, { ask = false } = {}) {
   const c = caps(ctx);
   const state = ctx && ctx.state || {};
@@ -3773,8 +3788,8 @@ function mundosTvView(ctx, m, data, { ask = false } = {}) {
   const pv = readLivePreview();
   const day = dayOf(m);
   const picture = slides[0] ? slides[0].card.backdrop || slides[0].card.poster : m.worlds[0].backdrop;
-  return frame(c, sectionRoot(state, "home", !data && !failed || ask), picture, [
-    entry(c, data, slides, importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(SIDE, 320, 320, 24) }))),
+  return openOn(state.backTo, frame(c, sectionRoot(state, "home", !data && !failed || ask), picture, [
+    entry(c, data, slides, importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(248, 298, 320, 24) }))),
     ...seen ? rail2("wtSeen", seen, true, SEEN_MAX2, "Seguir viendo", "Continue watching") : [],
     ...mosaic2(m.worlds, !slides.length),
     ...day ? daily2(data, day, ok) : [],
@@ -3793,7 +3808,7 @@ function mundosTvView(ctx, m, data, { ask = false } = {}) {
       textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY }
     }] : []
-  ]);
+  ]));
 }
 function worldTvView(ctx) {
   const state = ctx && ctx.state || {};
@@ -5761,7 +5776,8 @@ async function screenEvent(ev) {
           return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !await ensureLive(sec) } };
         }
         if (name === "nav.home" && ev.device === "tv" && ev.state && ev.state.section === "world") {
-          return { ...await navigate(ev, "home"), focus: ev.state.day ? "wDayAll" : "w-" + ev.state.world };
+          const backTo = ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
+          return { ...out, state: { ...out.state, backTo }, focus: backTo };
         }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {

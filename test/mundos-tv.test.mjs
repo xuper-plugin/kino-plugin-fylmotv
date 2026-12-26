@@ -143,6 +143,7 @@ test("the pages of a world and of a day: the same cards; Back returns to Home wi
   const back = await screenEvent({ name: "nav.home", state: open.state, device: "tv" });
   assert.equal(back.state.section, "home");
   assert.equal(back.focus, "w-anime");
+  assert.deepEqual(nodes(draw({ worldsTried: true, ...back.state })).filter((n) => n.autofocus).map((n) => n.key), ["w-anime"]);
   assert.equal((await screenEvent({ name: "nav.home", state: { section: "world", day: "d1" }, device: "tv" })).focus, "wDayAll");
   assert.equal((await screenEvent({ name: "nav.home", state: open.state, device: "phone" })).focus, undefined);
   assert.equal(find(draw(), "wDayAll").onTap.event, "day." + dayOf(readMundos()).id);

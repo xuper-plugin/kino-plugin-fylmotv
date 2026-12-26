@@ -182,6 +182,16 @@ function frame(c, root, picture, children) {
   ] } };
 }
 
+/** [tree] with its one autofocus moved to the box [key] (the world just left), when it is there. */
+function openOn(key, tree) {
+  const all = [];
+  const walk = (n) => { all.push(n); for (const x of n.children || []) walk(x); if (n.body) walk(n.body); };
+  walk(tree);
+  const target = key && all.find((n) => n.key === key && n.onTap);
+  if (target) { for (const n of all) delete n.autofocus; target.autofocus = true; }
+  return tree;
+}
+
 /** The TV's Inicio from [m] (the file) and [data] (today's home, null while it loads); [ask]: the file is still to be asked for. */
 export function mundosTvView(ctx, m, data, { ask = false } = {}) {
   const c = caps(ctx);
@@ -196,8 +206,8 @@ export function mundosTvView(ctx, m, data, { ask = false } = {}) {
   const pv = readLivePreview();
   const day = dayOf(m);
   const picture = slides[0] ? slides[0].card.backdrop || slides[0].card.poster : m.worlds[0].backdrop;
-  return frame(c, sectionRoot(state, "home", (!data && !failed) || ask), picture, [
-    entry(c, data, slides, importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(SIDE, 320, 320, 24) }))),
+  return openOn(state.backTo, frame(c, sectionRoot(state, "home", (!data && !failed) || ask), picture, [
+    entry(c, data, slides, importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(248, 298, 320, 24) }))),
     ...(seen ? rail("wtSeen", seen, true, SEEN_MAX, "Seguir viendo", "Continue watching") : []),
     ...mosaic(m.worlds, !slides.length),
     ...(day ? daily(data, day, ok) : []),
@@ -210,7 +220,7 @@ export function mundosTvView(ctx, m, data, { ask = false } = {}) {
     ...(premieres ? rail("wtNew", premieres, false, ROW_MAX) : []),
     ...(failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }] : []),
-  ]);
+  ]));
 }
 
 /** The TV's page of a world (state.world) or of a day collection (state.day): its picture with the title, then its rows. */

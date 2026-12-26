@@ -1045,7 +1045,8 @@ export async function screenEvent(ev) {
           return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !(await ensureLive(sec)) } };
         }
         if (name === "nav.home" && ev.device === "tv" && ev.state && ev.state.section === "world") { // Back: the focus on what was open
-          return { ...(await navigate(ev, "home")), focus: ev.state.day ? "wDayAll" : "w-" + ev.state.world };
+          const backTo = ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
+          return { ...out, state: { ...out.state, backTo }, focus: backTo }; // backTo: the tree's autofocus wins over an answer's focus
         }
         if (navSection(name)) return navigate(ev, navSection(name));
         if (typeof name === "string" && Object.hasOwn(EX_EVENTS, name)) {
