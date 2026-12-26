@@ -4,7 +4,7 @@ import { caps } from "./caps.js";
 import { shell, snap, sp, worldsHeader } from "./shell.js";
 import { trendingOf } from "./hero.js";
 import { railNode, coleccionesNode } from "./rows.js";
-import { GLOW, SHADE } from "./worldart.js";
+import { CLEAR, GLOW, SHADE } from "./worldart.js";
 import { dayOf, findWorld, findDay } from "../data/mundos.js";
 import { readColecciones } from "../data/colecciones.js";
 import { hiddenSet } from "../data/rows.js";
@@ -14,13 +14,14 @@ import { readLivePreview, liveCards } from "../live/live.js";
 const MIN_SLIDES = 3;
 const RAIL_MAX = 20;
 const LIVE_MAX = 12; // channel cards are real nodes: all 20 of the preview, twice, would come near Kino's 600
-const HERO_H = 352;
 const twin = (es, en, k = "text") => ({ [k]: es, [k + "En"]: en });
 const FILL = { top: 0, left: 0, right: 0, bottom: 0 };
 const titleGo = (c) => ({ go: { title: { ref: c.ref, kind: c.kind, id: c.id, title: c.title } } });
-const img = (key, url, alt, extra) => ({ type: "Image", key, url, fit: "cover", alt, altEn: alt, ...extra });
-/** A box's own height: Kino's sizes are a scale, so an odd one is the sum of two of them. */
-const strut = (key, ...hs) => ({ type: "Column", key, fill: true, children: hs.map((h, i) => ({ type: "SizedBox", key: key + i, h })) });
+/** A picture that fills a w x h box of the drawing (its own aspect: Kino gives a picture with none 16:9, whatever its place). */
+const img = (key, url, alt, w, h, extra) => ({ type: "Image", key, url, fit: "cover", aspect: `${w}:${h}`, alt, altEn: alt, ...extra });
+const pct = (v) => `${Math.min(100, Math.round(v * 1e6) / 1e4)}%`;
+/** The place x, y, w, h (in the drawing's dp) in a Stack that draws W x H of it: shares, so it scales with the phone's width. */
+const place = (x, y, w, h, W, H) => ({ left: pct(x / W), top: pct(y / H), width: pct(w / W), height: pct(h / H) });
 /** The cards the person has not seen fail lately. */
 const shown = () => { let h; try { h = hiddenSet(); } catch { h = new Set(); } return (c) => !h.has(c.id.slice(1)); };
 
@@ -39,87 +40,90 @@ export function heroItems(m, data) {
   return out;
 }
 
-// The pages are 0.52 of the width: on a 412 dp phone the middle poster is 206 wide, its neighbours 166 and they peek at the sides.
-function hero(state, slides) {
+const HERO_W = 412, HERO_H = 364; // the drawing's
+/**
+ * The hero: a page a title, each drawing the whole picture (its poster in the middle, the one before and the one after peeking at
+ * the sides, its label and name), so it is centred on any phone. Kino's own peeking pages (viewportFraction) are not: it takes the
+ * fraction twice. A side poster is cropped to the 74 dp that show.
+ */
+function hero(slides) {
   const n = slides.length;
-  const first = n >= MIN_SLIDES ? 1 : 0; // so there is a neighbour on each side from the first look
-  const asked = Math.trunc(Number(state.heroAt ?? first));
-  const at = asked >= 0 && asked < n ? asked : first;
   const page = (s, i) => {
-    const mid = i === at, side = mid ? 4 : 24;
-    return { type: "Stack", key: "wSlide-" + s.card.id, onTap: titleGo(s.card), children: [
-      { type: "Stack", key: "wPoster-" + s.card.id, radius: "large", ...(mid ? { border: { width: 2, color: "primary" } } : { opacity: 0.6 }), animate: { duration: 250 },
-        positioned: { left: side, right: side, top: mid ? 4 : 36, height: mid ? 309 : 249 },
-        children: [img("wImg-" + s.card.id, s.card.poster, s.card.title, { radius: "large", positioned: FILL })] },
+    const k = s.card.id, name = s.badge ? `${s.card.title} · ${s.badge}` : s.card.title;
+    const side = (c, x, end) => ({ type: "Stack", key: `wSide${end ? "R" : "L"}-${k}`, opacity: 0.6, onTap: titleGo(c), positioned: place(x, 36, 74, 249, HERO_W, HERO_H),
+      borderRadius: end ? { topStart: "large", bottomStart: "large", topEnd: "none", bottomEnd: "none" } : { topStart: "none", bottomStart: "none", topEnd: "large", bottomEnd: "large" },
+      children: [img(`wSideImg${end ? "R" : "L"}-${k}`, c.poster, c.title, 74, 249)] });
+    return { type: "Stack", key: "wSlide-" + k, fill: true, children: [
+      img("wPage-" + k, GLOW, "", HERO_W, HERO_H),
+      ...(n > 1 ? [side(slides[(i + n - 1) % n].card, 0, false), side(slides[(i + 1) % n].card, HERO_W - 74, true)] : []),
+      { type: "Stack", key: "wPoster-" + k, radius: "large", border: { width: 2, color: "primary" }, onTap: titleGo(s.card), positioned: place(103, 4, 206, 309, HERO_W, HERO_H),
+        children: [img("wImg-" + k, s.card.poster, s.card.title, 2, 3)] },
+      { type: "Column", key: "wCaption-" + k, gap: 4, crossAxisAlignment: "center", positioned: { left: 16, right: 16, top: pct(297 / HERO_H) }, onTap: titleGo(s.card), children: [
+        { type: "Row", key: "wPill-" + k, alignSelf: "center", background: "primary", radius: "full", padding: { x: 12, y: 4 }, children: [
+          { type: "Text", key: "wPillT-" + k, style: "p", bold: true, maxLines: 1, ...twin(s.label, s.labelEn) }] },
+        { type: "Text", key: "wName-" + k, style: "h4", bold: true, textAlign: "center", maxLines: 1, ...twin(name, name) },
+      ] },
     ] };
   };
-  const cur = slides[at];
-  const name = cur.badge ? `${cur.card.title} · ${cur.badge}` : cur.card.title;
-  return { type: "Stack", key: "wHero", fill: true, children: [
-    strut("wHeroH", 320, 32),
-    img("wGlow", GLOW, "", { positioned: FILL }),
-    { type: "PageView", key: "wPages" + n, viewportFraction: 0.52, initialPage: first, ...(n > 1 ? { autoPlayMs: 6000 } : {}), onPageChanged: "wPage",
-      positioned: { top: 0, left: 0, right: 0, height: HERO_H }, children: slides.map(page) },
-    { type: "Column", key: "wCaption", gap: 8, crossAxisAlignment: "center", positioned: { left: 16, right: 16, top: 292 }, onTap: titleGo(cur.card), children: [
-      { type: "Row", key: "wPill", alignSelf: "center", background: "primary", radius: "full", padding: { x: 12, y: 4 }, children: [
-        { type: "Text", key: "wPillT", style: "label", bold: true, maxLines: 1, ...twin(cur.label, cur.labelEn) }] },
-      { type: "Text", key: "wName", style: "h5", bold: true, textAlign: "center", maxLines: 1, ...twin(name, name) },
-    ] },
-  ] };
+  if (n === 1) return page(slides[0], 0);
+  // the pager's place is one page high: Kino's dots fall past it
+  return { type: "Stack", key: "wHero", fill: true, children: [img("wHeroBox", GLOW, "", HERO_W, HERO_H),
+    { type: "PageView", key: "wPages" + n, autoPlayMs: 6000, positioned: { top: 0, left: 0, right: 0, bottom: 0 }, children: slides.map(page) }] };
 }
 
-/** One tile of the mosaic: its picture, the shade and the title at the bottom left. */
-function tile(w, heights, { picture = w.backdrop, big = false, pad } = {}) {
+/** One tile of the mosaic, w x h of the drawing: its picture, the shade and the title at the bottom left. */
+function tile(w, box, width, height, { picture = w.backdrop, big = false } = {}) {
   const k = "w-" + w.id;
-  return { type: "Stack", key: k, fill: true, radius: "large", onTap: "world." + w.id, children: [
-    pad ? { ...strut(k + "H", ...heights), padding: { bottom: pad } } : strut(k + "H", ...heights),
-    img(k + "Img", picture, w.title, { radius: "large", positioned: FILL }),
-    img(k + "Shade", SHADE, "", { radius: "large", positioned: FILL }),
+  return { type: "Stack", key: k, radius: "large", onTap: "world." + w.id, positioned: box, children: [
+    img(k + "Img", picture, w.title, width, height),
+    img(k + "Shade", SHADE, "", width, height, { positioned: FILL }),
     { type: "Column", key: k + "Text", positioned: { left: 13, right: 8, bottom: 10 }, children: [
-      { type: "Text", key: k + "T", style: big ? "h3" : "h5", bold: true, maxLines: 2, ...twin(w.title, w.titleEn) },
-      ...(w.sub ? [{ type: "Text", key: k + "S", style: "label", color: "primary", maxLines: 1, ...twin(w.sub, w.subEn) }] : []),
+      { type: "Text", key: k + "T", style: big ? "h2" : "h4", bold: true, maxLines: 2, ...twin(w.title, w.titleEn) },
+      ...(w.sub ? [{ type: "Text", key: k + "S", style: "caption", color: "primary", maxLines: 1, ...twin(w.sub, w.subEn) }] : []),
     ] },
   ] };
 }
 
-const flexed = (n) => ({ ...n, flex: 1 });
-const half = (w) => flexed(tile(w, [96], { pad: 4 })); // 100 dp
-
-/** The first world across, the second tall beside two, the rest two by two. */
+const FULL = 380, HALF = 185, GAP = 10, WIDE_H = 150, SMALL_H = 100, TALL_H = SMALL_H * 2 + GAP;
+/** The first world across, the second tall beside two, the rest two by two (a last one alone, across). */
 function mosaic(worlds) {
-  const [a, b, c, d, ...rest] = worlds;
-  const pair = (l, i) => ({ type: "Row", key: "wRow" + i, gap: 8, children: [half(l[0]), l[1] ? half(l[1]) : { type: "Spacer", key: "wOdd", flex: 1 }] });
-  const rows = [];
-  if (a) rows.push(tile(a, [120, 32], { big: true }));
-  if (b) {
-    rows.push({ type: "Row", key: "wRowTall", gap: 8, crossAxisAlignment: "start", children: [
-      flexed(tile(b, [200], { picture: b.poster || b.backdrop, pad: 8 })), // two tiles and their gap
-      { type: "Column", key: "wCol", flex: 1, gap: 8, children: [c, d].filter(Boolean).map((w) => tile(w, [96], { pad: 4 })) },
-    ] });
+  const [first, tall, ...rest] = worlds;
+  const spots = [[first, 0, 0, FULL, WIDE_H, { big: true }]];
+  let y = WIDE_H + GAP;
+  if (tall) {
+    spots.push([tall, 0, y, HALF, TALL_H, { picture: tall.poster || tall.backdrop }]);
+    rest.splice(0, 2).forEach((w, i) => spots.push([w, HALF + GAP, y + i * (SMALL_H + GAP), HALF, SMALL_H]));
+    y += TALL_H + GAP;
   }
-  for (let i = 0; i < rest.length; i += 2) rows.push(pair(rest.slice(i, i + 2), i));
-  return { type: "Column", key: "wMosaic", gap: 8, children: [
-    { type: "Text", key: "wMosaicT", style: "h4", bold: true, ...twin("¿A qué mundo entramos hoy?", "Which world today?") }, ...rows] };
+  for (let i = 0; i < rest.length; i += 2, y += SMALL_H + GAP) {
+    if (!rest[i + 1]) spots.push([rest[i], 0, y, FULL, SMALL_H]);
+    else [rest[i], rest[i + 1]].forEach((w, j) => spots.push([w, j * (HALF + GAP), y, HALF, SMALL_H]));
+  }
+  const H = y - GAP;
+  return { type: "Column", key: "wMosaic", gap: 12, children: [
+    { type: "Text", key: "wMosaicT", style: "h3", bold: true, ...twin("¿A qué mundo entramos hoy?", "Which world today?") },
+    { type: "Stack", key: "wTiles", fill: true, children: [img("wTilesBox", CLEAR, "", FULL, H),
+      ...spots.map(([w, x, top, width, height, opts]) => tile(w, place(x, top, width, height, FULL, H), width, height, opts))] }] };
 }
 
 const lowerFirst = (s) => (s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s);
-/** The collection of the day: its picture, and its posters mounted 58 dp over it. */
+/** The collection of the day: its picture (380 x 170), and its posters mounted 58 dp over it. */
 function daily(c, ok) {
   const poster = (t) => ({ type: "Stack", key: "wDay-" + t.id, radius: "medium", border: { width: 2, color: "onPrimary" }, onTap: titleGo(t), children: [
-    img("wDayImg-" + t.id, t.poster, t.title, { aspect: "2:3", h: 160, radius: "medium" })] });
-  return { type: "Column", key: "wDaily", gap: 8, children: [
-    { type: "Text", key: "wDayT", style: "h5", bold: true, ...twin("Colección del día: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
+    img("wDayImg-" + t.id, t.poster, t.title, 2, 3, { h: 160, radius: "medium" })] });
+  return { type: "Column", key: "wDaily", gap: 12, children: [
+    { type: "Text", key: "wDayT", style: "h3", bold: true, ...twin("Colección del día: " + lowerFirst(c.title), "Today's collection: " + lowerFirst(c.titleEn)) },
     { type: "Stack", key: "wDayBox", fill: true, children: [
-      strut("wDayH", 240, 32), // 170 of picture + the 104 of poster under it
-      img("wDayBg", c.backdrop, c.title, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0, height: 170 } }),
-      { type: "SingleChildScrollView", key: "wDayRow", direction: "horizontal", gap: 8, positioned: { top: 112, left: 14, right: 0, height: 164 },
+      img("wDayH", CLEAR, "", FULL, 286),
+      img("wDayBg", c.backdrop, c.title, FULL, 170, { radius: "large", onTap: "day." + c.id, positioned: { top: 0, left: 0, right: 0 } }),
+      { type: "SingleChildScrollView", key: "wDayRow", direction: "horizontal", gap: 8, padding: { start: 12, end: 12 }, positioned: { top: pct(112 / 286), left: 0, right: 0 },
         children: c.items.filter(ok).slice(0, 10).map(poster) },
     ] },
   ] };
 }
 
-/** Sections 4 to 7: under the invite, in order. `data` is the home's (null while it loads). */
-function rows(m, data, ok) {
+/** What goes under the hero, in order. `data` is the home's (null while it loads). */
+function rows(m, data, ok, notes) {
   const by = (id) => (data ? data.rows.find((r) => r.id === id) : null);
   const rail = (id, opts) => { const r = by(id); return r && r.items.length ? [railNode(r, opts)] : []; };
   const pv = readLivePreview();
@@ -134,6 +138,7 @@ function rows(m, data, ok) {
   return [
     ...rail("seen", { wide: true }),
     mosaic(m.worlds),
+    ...notes,
     ...(day ? [daily(day, ok)] : []),
     ...live("rail-live_tv", "TV en vivo", "Live TV", pv && pv.tv, "nav.tv"),
     ...rail("home.4"),
@@ -149,17 +154,17 @@ const scroll = (c, key, children) => ({ type: "SingleChildScrollView", key, ...(
   ...children, { type: "Spacer", key: key + "End", h: snap(c.insets.bottom + 16) }] });
 
 /**
- * The body of Inicio. `top`: what goes between the hero and the rows (the import line, the invite); `tail`: what stands for the
+ * The body of Inicio. `line`: the import's thin line, under the hero; `top`: what goes under the mosaic (the invite); `tail`: what stands for the
  * rows that are not in yet.
  */
-export function worldsBody(ctx, m, data, { top = [], tail = [] } = {}) {
+export function worldsBody(ctx, m, data, { line = [], top = [], tail = [] } = {}) {
   const c = caps(ctx);
   const slides = heroItems(m, data);
   return scroll(c, "home-scroll", [
     ...(c.immersive ? [worldsHeader(ctx)] : []),
-    ...(slides.length ? [hero((ctx && ctx.state) || {}, slides)] : []),
+    ...(slides.length ? [hero(slides)] : []),
     { type: "Column", key: "homeRows", gap: 16, padding: { ...sides(c), top: 16 }, crossAxisAlignment: "stretch",
-      children: [...top, ...rows(m, data, shown()), ...tail] },
+      children: [...line, ...rows(m, data, shown(), top), ...tail] },
   ]);
 }
 
@@ -175,9 +180,8 @@ export function worldView(ctx) {
   }
   const ok = shown();
   const head = { type: "Stack", key: "wTop", fill: true, children: [
-    { ...strut("wTopH", 200), padding: { top: 4, bottom: 16 } }, // 220 dp
-    img("wTopImg", w.backdrop, w.title, { positioned: FILL }),
-    img("wTopShade", SHADE, "", { positioned: FILL }),
+    img("wTopImg", w.backdrop, w.title, 412, 220),
+    img("wTopShade", SHADE, "", 412, 220, { positioned: FILL }),
     { type: "Column", key: "wTopText", positioned: { left: sp(16 + c.insets.left), right: 16, bottom: 12 }, children: [
       { type: "Text", key: "wTitle", style: "h3", bold: true, maxLines: 2, ...twin(w.title, w.titleEn) },
       ...(w.sub ? [{ type: "Text", key: "wSub", style: "caption", color: "primary", ...twin(w.sub, w.subEn) }] : []),

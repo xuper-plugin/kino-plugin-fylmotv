@@ -83,7 +83,7 @@ function refreshHolder(top, right) {
 /** "Los mundos": the name top left, search and menu top right, clear of Kino's Close; it scrolls with the page (immersive only). */
 export function worldsHeader(ctx) {
   const c = caps(ctx);
-  const word = (key, text, extra = {}) => ({ type: "Text", key, style: "h5", bold: true, text, textEn: text, ...extra });
+  const word = (key, text, extra = {}) => ({ type: "Text", key, style: "h3", bold: true, text, textEn: text, ...extra });
   return { type: "Column", key: "wBar", children: [
     { type: "Spacer", key: "wBarTop", h: snap(c.insets.top) },
     { type: "Row", key: "wBarRow", crossAxisAlignment: "center", padding: { top: 16, bottom: 12, start: sp(16 + c.insets.left), end: sp(c.insets.right) }, children: [

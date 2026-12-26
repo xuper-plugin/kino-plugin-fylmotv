@@ -999,7 +999,6 @@ export async function screenEvent(ev) {
           return { state: { ...w, homeLoad: false, homeFailed: true } };
         }
       }
-      case "wPage": return { state: { heroAt: Math.max(0, int(ev.value !== undefined ? ev.value : ev.arg)) } };
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": { // the timer of a live page with no list yet: loads it

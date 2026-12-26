@@ -113,7 +113,7 @@ test("without the file Inicio is today's; the tick asks for it once, and never o
   assert.ok(hits.some((u) => /mundos/.test(u)));
 });
 
-test("hero: fresh with its pill and badge; fewer than 3 are filled with Tendencias; the middle page is the big one", async () => {
+test("hero: fresh with its pill and badge; fewer than 3 are filled with Tendencias; each page draws its poster between the two beside it", async () => {
   reset(); file = full(); await ensureMundos();
   const m = readMundos();
   assert.equal(heroItems(m, home()).length, 8);
@@ -122,12 +122,13 @@ test("hero: fresh with its pill and badge; fewer than 3 are filled with Tendenci
   assert.deepEqual(short.map((s) => s.label), ["Nuevo en Mundo kdramas", "En tendencia", "En tendencia"]);
   assert.equal(heroItems({ ...m, fresh: [] }, null).length, 0);
   const t = homeView(ctx({ worldsTried: true }), home());
-  assert.equal(find(t, "wName").text, "Titulo 9001 · T1 · E2");
-  assert.equal(find(t, "wPoster-m9001").positioned.height, 309);
-  assert.equal(find(t, "wPoster-m9000").opacity, 0.6);
+  // the page of each title: its poster half the width in the middle, the one before and the one after at the sides, its own name
   assert.equal(find(t, "wPages8").autoPlayMs, 6000);
-  const out = await screenEvent({ name: "wPage", value: 2, state: {} });
-  assert.equal(find(homeView(ctx(out.state), home()), "wName").text, "Titulo 9002");
+  assert.equal(find(t, "wName-m9001").text, "Titulo 9001 · T1 · E2");
+  assert.deepEqual(find(t, "wPoster-m9001").positioned, { left: "25%", top: "1.0989%", width: "50%", height: "84.8901%" });
+  const beside = (id) => ["L", "R"].map((x) => find(t, `wSide${x}-${id}`).onTap.go.title.id);
+  assert.deepEqual([beside("m9001"), beside("m9000")], [["m9000", "m9002"], ["m9007", "m9001"]], "the first one has the last beside it");
+  assert.equal(find(t, "wSideL-m9001").opacity, 0.6);
 });
 
 test("Inicio's order, no chips, and within the limits with everything full", async () => {
@@ -136,7 +137,7 @@ test("Inicio's order, no chips, and within the limits with everything full", asy
   globalThis.__realPin = true;
   const t = homeView(ctx(state), home());
   assert.deepEqual(find(t, "home-scroll").children.map((n) => n.key), ["wBar", "wHero", "homeRows", "home-scrollEnd"]);
-  assert.deepEqual(find(t, "homeRows").children.map((n) => n.key), ["home-pin", "importing", "rail-seen", "wMosaic", "wDaily", "rail-live_tv", "rail-home_4",
+  assert.deepEqual(find(t, "homeRows").children.map((n) => n.key), ["importing", "rail-seen", "wMosaic", "home-pin", "wDaily", "rail-live_tv", "rail-home_4",
     "rail-world_kdramas", "rail-world_anime", "rail-world_ghibli", "colecciones", "rail-live_radio", "rail-home_5"]);
   assert.ok(!find(t, "navChips") && !find(t, "headerLogo"));
   assert.equal(find(t, "w-anime").onTap, "world.anime");

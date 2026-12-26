@@ -95,7 +95,7 @@ export function sectionTree(ctx, data, section) {
   const build = () => (section === "home" ? ((ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data))
     : section === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section));
   const state = (ctx && ctx.state) || {};
-  // "Los mundos" (the phone's Inicio) also depends on the hero's page, the day and its own file: built each time
+  // "Los mundos" (the phone's Inicio) also depends on the day and its own file: built each time
   if (section === "home" && (ctx && ctx.device) !== "tv" && readMundos()) return build();
   if (!data || state.homeLoad || state.importing || state.updating || state.homeFailed) return build();
   const key = cacheKey(ctx, section, data);

@@ -28,6 +28,14 @@ const pinInvite = () => ({ type: "Column", key: "home-pin", background: "surface
   ] },
 ] });
 
+/** The same invite in one row, for "Los mundos" (the owner, 2026-12-26: the card was too big): the logo, a line, Add and a cross. */
+const pinRow = () => ({ type: "Row", key: "home-pin", background: "surface", radius: "large", padding: { top: 8, bottom: 8, start: 12, end: 4 }, gap: 8, crossAxisAlignment: "center", children: [
+  { type: "Image", key: "home-pin-av", url: LOGO, aspect: "1:1", fit: "contain", w: 32, h: 32, radius: "medium", alt: "", altEn: "" },
+  { type: "Text", key: "home-pin-h", style: "p", bold: true, flex: 1, maxLines: 2, text: "Ponla en tu pantalla de inicio", textEn: "Put it on your home screen" },
+  { type: "TextButton", key: "home-pin-yes", labelText: "Agregar", labelTextEn: "Add", onPressed: { event: PIN_YES } },
+  { type: "IconButton", key: "home-pin-no", icon: "close", labelText: "Ahora no", labelTextEn: "Not now", onPressed: { event: PIN_NO } },
+] });
+
 export const HOME_TICK = "homeTick"; // the timer event that loads the data (a state flag `homeLoad` keeps it running)
 export const HOME_RETRY = "homeRetry";
 const LOAD_MS = 1000; // Kino's shortest timer
@@ -67,12 +75,20 @@ const thousands = (n, sep) => String(Math.max(0, Math.trunc(Number(n) || 0))).re
  * many titles are in, while the base imports (`state.importing`); the same with a moving bar while the Reload button's changes are
  * applied (`state.updating`, which has no percentage). `[]` when neither: it goes once the catalog is in.
  */
-export const importingRows = (state, { compact = false } = {}) => {
+export const importingRows = (state, { compact = false, slim = false } = {}) => {
   const importing = !!(state && state.importing), updating = !importing && !!(state && state.updating);
   if (!importing && !updating) return [];
   const pct = pctOf(state.importPct);
   const total = Number(state.importTotal) || 0;
   const done = Math.min(total, Number(state.importTitles) || 0);
+  // slim (Los mundos): one thin line, a bar and its percentage; the owner found the card too big (2026-12-26)
+  if (slim) {
+    return [{ type: "Row", key: "importing", gap: 8, crossAxisAlignment: "center", children: [
+      { type: "Text", key: "importingText", style: "caption", color: "muted", text: "Preparando catálogo", textEn: "Preparing catalog" },
+      { type: "LinearProgressIndicator", key: "importingBar", flex: 1, ...(importing ? { value: pct / 100 } : {}) },
+      ...(importing ? [{ type: "Text", key: "importingCount", style: "caption", bold: true, color: "primary", text: `${pct} %`, textEn: `${pct} %` }] : []),
+    ] }];
+  }
   const head = importing ? [`Descargando catálogo… ${pct} %`, `Downloading catalog… ${pct} %`] : ["Descargando catálogo…", "Downloading catalog…"];
   const text = { type: "Text", key: "importingText", style: "label", bold: true, flex: 1, text: head[0], textEn: head[1] };
   // compact (the TV's, pinned beside the head): no icon and no hint, so it stays clear of the rows
@@ -114,7 +130,7 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
   ] };
   const root = sectionRoot(state, section, (!data && !failed) || ask);
   if (!worlds) return shell(ctx, { section, body, root, inset: false });
-  const invite = data && askPin(ctx) && !ask ? [pinInvite()] : [];
+  const invite = data && askPin(ctx) && !ask ? [pinRow()] : [];
   const tail = data ? [] : failed ? rows.slice(-1) : [railSkeleton(1)];
-  return shell(ctx, { section, body: worldsBody(ctx, worlds, data, { top: [...invite, ...importingRows(state)], tail }), root, inset: false, bare: true });
+  return shell(ctx, { section, body: worldsBody(ctx, worlds, data, { top: invite, line: importingRows(state, { slim: true }), tail }), root, inset: false, bare: true });
 }
