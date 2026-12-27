@@ -89,8 +89,8 @@ test("the welcome is valid for Kino, with nothing dropped, in every device shape
     assert.match(said, /voluntary, from 1 dollar/);
     assert.match(said, /Todos los mundos,\s+sin visa/);
     assert.match(said, /Every world,\s+no visa/);
-    assert.match(said, /Empezar el viaje/);
-    assert.match(said, /Start the trip/);
+    assert.match(said, /Ingresar ahora/);
+    assert.match(said, /Enter now/);
     // a phone on its side draws the words alone
     assert.equal(all.some((n) => n.key === "pwPass"), name !== "landscape", name);
     assert.equal(!!tree.immersive, !!shape.caps, name);

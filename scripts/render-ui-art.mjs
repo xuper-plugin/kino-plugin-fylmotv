@@ -218,7 +218,7 @@ function crop(sheet, y0, w, h, max) {
 }
 
 const PASS = { w: 404, h: 464, max: 28 }, GO = { w: 200, h: 40, max: 8 };
-const WORDS = [["PASAPORTE", "Empezar el viaje"], ["PASSPORT", "Start the trip"]]; // es, en
+const WORDS = [["PASAPORTE", "Ingresar ahora"], ["PASSPORT", "Enter now"]]; // es, en
 const stamp = (css, text) => `<div style="position:absolute;font-weight:800;border:3px solid currentColor;white-space:nowrap;opacity:.9;${css}">${text}</div>`;
 const tilt = "transform:rotate(-3deg)";
 /** The passport of the drawing: 286 x 398 at (59, 16) of its cell, the room around it for the stamps' corners and the shadow. */

@@ -21,14 +21,14 @@ const T = {
     title: "Todos los mundos, sin visa",
     body: "Si FYLMOTV te sirve, ayúdanos a mantenerlo vivo para ti y para todos. Es voluntario, desde 1 dólar.",
     kofi: "☕ Ko-fi", cafecito: "☕ Cafecito", scan: "Para apoyar, escanea con tu celular:",
-    enter: "Empezar el viaje", enterHint: "Puedes entrar ahora, apoyes o no.",
+    enter: "Ingresar ahora", enterHint: "Puedes entrar ahora, apoyes o no.",
   },
   en: {
     passport: "FYLMOTV passport with stamps: K-dramas, anime and Marvel.",
     title: "Every world, no visa",
     body: "If you like FYLMOTV, help us keep it alive for you and for everyone. It is voluntary, from 1 dollar.",
     kofi: "☕ Ko-fi", cafecito: "☕ Cafecito", scan: "To support, scan with your phone:",
-    enter: "Start the trip", enterHint: "You can come in now, whether you support or not.",
+    enter: "Enter now", enterHint: "You can come in now, whether you support or not.",
   },
 };
 
