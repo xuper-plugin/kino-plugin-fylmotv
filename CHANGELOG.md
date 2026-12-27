@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- The TV's home is "Los mundos" too: the newest of each world, the mosaic of worlds and a page per world. The focus opens on the main button and comes back to the title or world that was opened; no floating Telegram button there
+- The welcome is a passport with "Ingresar ahora"; on the TV with bigger QR codes, and the Telegram picture in the middle
+- Phone: the cover appears first instead of waiting for every poster; on a Kino that knows it, the home stays upright
+
+
 ## 1.5.0
 
 - The phone's home is now "Los mundos": a carousel with the newest of each world, a mosaic of worlds (K-dramas, anime, Studio Ghibli, Marvel, DC, Pixar, HBO and Netflix series, Christmas, Korean movies, classics, telenovelas) with their own pages, and a collection that changes every day
