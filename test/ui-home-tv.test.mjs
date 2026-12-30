@@ -4,7 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkScreenTree, countNodes } from "../sdk/screen.mjs";
-import { tvHomeView, focusDataOf, INFO_H } from "../src/ui/tv.js";
+import { tvHomeView as tvView, focusDataOf, INFO_H } from "../src/ui/tv.js";
+// Inicio is "Los mundos" (test/always-new-home.test.mjs): this hero-and-rows layout is drawn by the sections.
+const tvHomeView = (c, d, o = {}) => tvView(c, d, { section: "kind.m", ...o });
 
 const ZERO = { top: 0, bottom: 0, left: 0, right: 0 };
 const ctx = (caps, state = {}) => ({ device: "tv", state, ...(caps ? { caps, insets: ZERO } : {}) });
@@ -213,7 +215,7 @@ test("tv home through the plugin: the data loads by its timer and the screen dra
   const ev = (name, state) => ({ name, state, route: main, device: "tv" });
   let state = (await plugin.screenEvent(ev("open", {}))).state;
   const wait = await plugin.screen({ ...ctx(ON), state, installed, route: main });
-  assert.ok(nodes(wait).some((n) => n.key === "heroSkeleton"), "the loading view while the data is not in");
+  assert.ok(nodes(wait).some((n) => n.key === "tvWaitPoster"), "the loading view while the data is not in");
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state };
   for (const caps of [ON, null]) {
     const tree = await plugin.screen({ ...ctx(caps), state, installed, route: main });
@@ -221,14 +223,14 @@ test("tv home through the plugin: the data loads by its timer and the screen dra
     assert.deepEqual(r.dropped, []);
     const all = nodes(tree);
     assert.ok(!all.some((n) => n.focusSlot === "play"));
-    assert.ok(all.some((n) => n.key === "top10"));
-    assert.equal(all.find((n) => n.key === "tvSub").text, "Película · 2000 · Drama · Latino · Castellano");
+    assert.ok(all.some((n) => n.key === "mundosTv") && all.some((n) => n.key === "w-p_home_1"), "the design, from the rows");
     console.log(`home tv (plugin) ${caps ? "caps on" : "caps off"}: ${countNodes(r.tree)} nodes`);
   }
 });
 
 test("the import banner (Descargando catálogo… N %, a bar, N de M títulos) tops the rows of the phone's and the TV's home, with data in or not", async () => {
-  const { homeView } = await import("../src/ui/home.js");
+  const { homeView: view } = await import("../src/ui/home.js");
+  const homeView = (c, d) => view(c, d, { section: "kind.m" });
   const state = { importing: true, importPct: 42, importTitles: 4200, importTotal: 10000 };
   for (const tree of [tvHomeView(ctx(ON, state), full()), homeView({ device: "phone", state }, full()), tvHomeView(ctx(ON, state), null)]) {
     const label = nodes(tree).find((n) => n.key === "importingText");

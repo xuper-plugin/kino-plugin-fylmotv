@@ -3,9 +3,10 @@
 import { caps } from "./caps.js";
 import { shell, snap, sp, worldsHeader } from "./shell.js";
 import { trendingOf } from "./hero.js";
-import { railNode, coleccionesNode } from "./rows.js";
+import { railNode, coleccionesNode, moodsNode } from "./rows.js";
 import { CLEAR, GLOW, SHADE } from "./worldart.js";
-import { dayOf, findWorld, findDay } from "../data/mundos.js";
+import { dayOf, findWorld, findDay, mundosFromRows } from "../data/mundos.js";
+import { readHome } from "../data/home.js";
 import { readColecciones } from "../data/colecciones.js";
 import { hiddenSet } from "../data/rows.js";
 import { channelRail } from "../live/card.js";
@@ -28,6 +29,7 @@ export const shown = () => { let h; try { h = hiddenSet(); } catch { h = new Set
 /** `{ card, badge?, label, labelEn }`: the newest of each world, filled up to 3 with Tendencias. */
 export function heroItems(m, data) {
   const ok = shown();
+  if (m.hero) return m.hero.filter((s) => ok(s.card));
   const out = m.fresh.filter((f) => ok(f.card)).map((f) => {
     const w = m.worlds.find((x) => x.id === f.world);
     const low = (s) => s.replace(/^Series /, "series ");
@@ -73,8 +75,16 @@ function hero(slides) {
     { type: "PageView", key: "wPages" + n, autoPlayMs: 6000, positioned: { top: 0, left: 0, right: 0, bottom: 0 }, children: slides.map(page) }] };
 }
 
+/** A world of the plain rows' page too: its id (`p_…`) is in no file. */
+export const worldOf = (id) => findWorld(id) || mundosFromRows(readHome()).worlds.find((w) => w.id === id) || null;
+/** A grey block where a picture or a line will be; it needs an `h` of Kino's scale (else it is drawn 80 dp high). */
+export const grey = (key, positioned, h) => ({ type: "Skeleton", key, shape: "block", h, positioned });
+/** The mosaic while nothing is known: six grey tiles in the design's places. */
+export const WAITING = Array.from({ length: 6 }, (_, wait) => ({ wait }));
+
 /** One tile of the mosaic, w x h of the drawing: its picture, the shade and the title at the bottom left. */
 function tile(w, box, width, height, { picture = w.backdrop, big = false } = {}) {
+  if (w.wait !== undefined) return grey("wWait" + w.wait, box, height >= 150 ? 160 : 96);
   const k = "w-" + w.id;
   return { type: "Stack", key: k, radius: "large", onTap: "world." + w.id, positioned: box, children: [
     img(k + "Img", picture, w.title, width, height),
@@ -135,14 +145,17 @@ function rows(m, data, ok, notes) {
   const worldRail = (w) => {
     const r = w.rows[0], items = r.items.filter(ok).slice(0, RAIL_MAX);
     const name = (t, row) => (row && row !== t ? `${t} · ${row}` : t);
-    return items.length ? [railNode({ id: "world_" + w.id, title: name(w.title, r.title), titleEn: name(w.titleEn, r.titleEn), items })] : [];
+    return items.length ? [railNode({ id: "world_" + w.id, title: name(w.title, r.title), titleEn: name(w.titleEn, r.titleEn), ref: r.ref, items })] : [];
   };
   const day = dayOf(m);
   const cols = (readColecciones() || []).filter((c) => c.poster);
   return [
     ...rail("seen", { wide: true }),
-    mosaic(m.worlds),
+    ...(m.worlds.length ? [mosaic(m.worlds)] : []),
     ...notes,
+    // from the plain rows: its mood tiles, and the rows no world could take
+    ...(m.plain && data ? [moodsNode()] : []),
+    ...(m.loose || []).map((r) => railNode(r)),
     ...(day ? [daily(day, ok)] : []),
     ...live("rail-live_tv", "TV en vivo", "Live TV", pv && pv.tv, "nav.tv"),
     ...rail("home.4"),
@@ -163,23 +176,30 @@ const scroll = (c, key, children) => ({ type: "SingleChildScrollView", key, ...(
  */
 export function worldsBody(ctx, m, data, { line = [], top = [], tail = [] } = {}) {
   const c = caps(ctx);
-  const slides = heroItems(m, data);
+  const slides = m ? heroItems(m, data) : [];
   const { start, end } = sides(c);
+  const head = !m ? (tail.length ? [] : [waitingHero()]) : slides.length ? [hero(slides)] : [];
+  const under = m ? rows(m, data, shown(), top) : tail.length ? [] : [mosaic(WAITING)];
   // a list: Kino draws only what shows. It loads four pictures at a time, first come first served: with every row drawn at once the
   // hero stayed grey for seconds. A list places no item across itself: a Column does it for the hero.
   return { type: "ListView", key: "home-scroll", ...(c.immersive ? { positioned: FILL } : { flex: 1 }), items: [
     ...(c.immersive ? [worldsHeader(ctx)] : []),
-    ...(slides.length ? [{ type: "Column", key: "wHeroRow", fill: true, children: [hero(slides)] }] : []),
-    ...[...line, ...rows(m, data, shown(), top), ...tail].map((n) => ({ ...n, fill: true, margin: { top: 16, start, end } })),
+    ...(head.length ? [{ type: "Column", key: "wHeroRow", fill: true, children: head }] : []),
+    ...[...line, ...under, ...tail].map((n) => ({ ...n, fill: true, margin: { top: 16, start, end } })),
     { type: "Spacer", key: "home-scrollEnd", h: snap(c.insets.bottom + 16) },
   ] };
 }
+
+/** The hero's own shape while it loads: the poster in the middle, its pill and its name. */
+const waitingHero = () => ({ type: "Stack", key: "wWaitHero", ...PHONE, children: [img("wHeroBox", GLOW, "", HERO_W, HERO_H),
+  grey("wWaitPoster", place(103, 4, 206, 309, HERO_W, HERO_H), 320), grey("wWaitPill", place(146, 300, 120, 24, HERO_W, HERO_H), 24),
+  grey("wWaitName", place(106, 332, 200, 24, HERO_W, HERO_H), 24)] });
 
 /** The page of a world (state.world) or of a day collection (state.day): its picture with the title, then its rows, or a grid. */
 export function worldView(ctx) {
   const state = (ctx && ctx.state) || {};
   const c = caps(ctx);
-  const w = state.day ? findDay(state.day) : findWorld(state.world);
+  const w = state.day ? findDay(state.day) : worldOf(state.world);
   const root = { onBack: "nav.home" };
   if (!w) {
     return shell(ctx, { section: "world", root, body: { type: "Column", key: "wMiss", flex: 1, padding: 16, children: [
@@ -196,12 +216,12 @@ export function worldView(ctx) {
   ] };
   const list = w.rows || [{ items: w.items }];
   let body;
-  if (list.length === 1) {
+  if (list.length === 1 && !list[0].ref) {
     body = { type: "Column", key: "wPage", gap: 12, ...(c.immersive ? { positioned: FILL } : { flex: 1 }), children: [
       head, { type: "titleGrid", key: "wGrid", items: list[0].items.filter(ok), columns: 3, flex: 1, done: true }] };
   } else {
     body = scroll(c, "wPage", [head, { type: "Column", key: "wRows", gap: 16, padding: { ...sides(c), top: 12 }, crossAxisAlignment: "stretch",
-      children: list.map((r) => ({ type: "titleRail", key: "wr-" + r.id, title: r.title, titleEn: r.titleEn, items: r.items.filter(ok) })) }]);
+      children: list.map((r) => ({ type: "titleRail", key: "wr-" + r.id, title: r.title, titleEn: r.titleEn, ...(r.ref ? { ref: r.ref } : {}), items: r.items.filter(ok) })) }]);
   }
   return shell(ctx, { section: "world", body, root, inset: false, bare: true });
 }

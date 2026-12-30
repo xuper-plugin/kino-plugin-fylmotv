@@ -4,13 +4,15 @@
 // back on that key.
 import { caps } from "./caps.js";
 import { searchGo } from "./shell.js";
-import { sectionRoot, importingRows, HOME_RETRY } from "./home.js";
+import { importingRows, HOME_RETRY } from "./home.js";
 import { lineOf, watchAction } from "./hero.js";
-import { heroItems, shown, lowerFirst } from "./mundos.js";
+import { heroItems, shown, lowerFirst, grey, worldOf, WAITING } from "./mundos.js";
+import { moodTiles } from "./rows.js";
+import { readColecciones } from "../data/colecciones.js";
 import { CLEAR, SHADE } from "./worldart.js";
 import { TV_GLOW, TV_VEIL } from "./art.js";
 import { nameOf } from "../genres.js";
-import { dayOf, findWorld, findDay } from "../data/mundos.js";
+import { dayOf, findDay } from "../data/mundos.js";
 import { readLivePreview, liveCards } from "../live/live.js";
 
 const W = 960, TOP_H = 356, SIDE = 48;
@@ -121,17 +123,25 @@ function page(data, slides, i) {
   ] };
 }
 
-function entry(c, data, slides, notice) {
+/** The entry's own shape while it loads: the pill, the title, the button and the poster. */
+const waitingEntry = () => [grey("tvWaitPill", at(SIDE, 160, 112, 24), 24), grey("tvWaitName", at(SIDE, 400, 152, 40), 40),
+  grey("tvWaitLine", at(SIDE, 280, 208, 16), 16), grey("tvWaitWatch", at(SIDE, 160, 240, 40), 40), grey("tvWaitPoster", at(626, 192, 66, 288), 240)];
+
+function entry(c, data, slides, notice, waiting = false) {
   const n = slides.length;
   // the pager's place is one page high: Kino's own dots fall past it. No autoPlayMs: with a remote nothing moves on its own.
   const pages = n > 1 ? [{ type: "PageView", key: "wPages" + n, positioned: FILL, children: slides.map((_, i) => page(data, slides, i)) }]
     : n ? [{ ...page(data, slides, 0), positioned: FILL }] : [];
   return { type: "Stack", key: "wEntry", children: [
-    n ? img("wGlow", TV_GLOW, "", "240:89") : img("wGlow", CLEAR, "", `${W}:80`), ...pages, ...notice, ...bar(c)] };
+    n ? img("wGlow", TV_GLOW, "", "240:89") : img("wGlow", CLEAR, "", `${W}:${waiting ? TOP_H : 192}`), ...pages, ...(waiting ? waitingEntry() : []), ...notice, ...bar(c)] };
 }
 
 /** One tile of the mosaic: its share of the row, its picture, the shade and the name at the bottom left. */
 function tile(w, aspect, { weight, picture = w.backdrop, big = false, autofocus = false } = {}) {
+  if (w.wait !== undefined) {
+    const k = "wWait" + w.wait;
+    return { type: "Stack", key: k, ...(weight ? { weight } : {}), children: [img(k + "-b", CLEAR, "", aspect), grey(k + "-g", FILL, 96)] };
+  }
   const k = "w-" + w.id;
   return { type: "Stack", key: k, radius: "large", ...(weight ? { weight } : {}), ...(autofocus ? { autofocus: true } : {}),
     onTap: open(k, { event: "world." + w.id }), focusData: focusData(w, w.sub, w.subEn), children: [
@@ -192,24 +202,58 @@ function openOn(key, tree) {
   return tree;
 }
 
-/** The TV's Inicio from [m] (the file) and [data] (today's home, null while it loads); [ask]: the file is still to be asked for. */
-export function mundosTvView(ctx, m, data, { ask = false } = {}) {
+/** A cell of the mood row and of the collections: a box with its name, or its poster. */
+const moodCell = (m) => {
+  const key = "wtMood-" + m.code;
+  return { type: "Stack", key, radius: "large", background: "surface", focusData: { title: m.label, titleEn: m.labelEn, subtitle: "", subtitleEn: "" },
+    onTap: open(key, { go: { browse: { ref: "browse:g:a:" + m.code, title: nameOf(m.code, true), titleEn: nameOf(m.code, false) } } }), children: [
+      img(key + "-b", CLEAR, "", "2:1", { h: 80 }), label(key + "-t", m.label, m.labelEn, { textAlign: "center", positioned: { left: 8, right: 8, top: 32 } })] };
+};
+const collectionCell = (col) => {
+  const id = String(col.id).replace(/[^A-Za-z0-9_-]/g, "_"), key = "wtCol-" + id, en = col.titleEn || col.title;
+  return { type: "Stack", key, radius: "medium", tooltip: cut(col.title), tooltipEn: cut(en), focusData: { title: col.title, titleEn: en, subtitle: "", subtitleEn: "" },
+    onTap: open(key, { event: "col." + id }), children: [img(key + "-i", col.poster, col.title, "2:3", { radius: "medium", w: 96 })] };
+};
+/** The last box of a plain row: the whole list. */
+function moreCell(key, r) {
+  return { type: "Stack", key, radius: "medium", background: "surfaceVariant", focusData: { title: r.title, titleEn: r.titleEn || r.title, subtitle: "", subtitleEn: "" },
+    onTap: open(key, { go: { browse: { ref: r.ref, title: r.title, titleEn: r.titleEn || r.title } } }), children: [img(key + "-b", CLEAR, "", "2:3", { w: 96 }),
+      label(key + "-t", "Ver más", "See more", { textAlign: "center", positioned: { left: 8, right: 8, top: 64 } })] };
+}
+
+/**
+ * The TV's Inicio from [m] (the file, else the plain rows; null: nothing yet, or it failed) and [data] (today's home, null while
+ * it loads); `root`: its timers.
+ */
+export function mundosTvView(ctx, m, data, { root = {} } = {}) {
   const c = caps(ctx);
   const state = (ctx && ctx.state) || {};
-  const ok = shown();
   const failed = !data && state.homeFailed === true;
+  const notice = importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(248, 298, 320, 24) }));
+  if (!m) {
+    return frame(c, root, "", [entry(c, data, [], notice, !failed), ...(failed ? [{ type: "Column", key: "homeFailed", gap: 16, padding: 48, crossAxisAlignment: "center", children: [
+      { type: "Text", key: "homeFailedText", style: "p", textAlign: "center", ...twin("No pudimos cargar el catálogo.", "We could not load the catalog.") },
+      { type: "ElevatedButton", key: "homeFailedRetry", icon: "refresh", autofocus: true, ...twin("Reintentar", "Retry", "labelText"), onPressed: HOME_RETRY }] }]
+      : mosaic(WAITING, false))]);
+  }
+  const ok = shown();
   const slides = heroItems(m, data);
   const row = (id) => (data && data.rows.find((r) => r.id === id && r.items.length)) || null;
-  const rail = (key, r, wide, max, title = r.title, titleEn = r.titleEn || r.title) =>
-    section(key, title, titleEn, r.items.filter(ok).slice(0, max).map((x) => card(data, `${key}-${x.id}`, x, { wide })));
+  const rail = (key, r, wide, max, title = r.title, titleEn = r.titleEn || r.title) => {
+    const cells = r.items.filter(ok).slice(0, max).map((x) => card(data, `${key}-${x.id}`, x, { wide }));
+    // only the plain rows: the file's design has no such box
+    return section(key, title, titleEn, m.plain && r.ref && cells.length ? [...cells, moreCell(key + "-more", { ...r, title, titleEn })] : cells);
+  };
   const seen = row("seen"), episodes = row("home.4"), premieres = row("home.5");
   const pv = readLivePreview();
   const day = dayOf(m);
-  const picture = slides[0] ? slides[0].card.backdrop || slides[0].card.poster : m.worlds[0].backdrop;
-  return openOn(state.backTo, frame(c, sectionRoot(state, "home", (!data && !failed) || ask), picture, [
-    entry(c, data, slides, importingRows(state, { slim: true }).map((x) => ({ ...x, positioned: at(248, 298, 320, 24) }))),
+  // the file's design has no moods or collections on a TV; the page from the plain rows keeps the plain Home's
+  const cols = m.plain ? (readColecciones() || []).filter((x) => x.poster) : [];
+  const picture = slides[0] ? slides[0].card.backdrop || slides[0].card.poster : (m.worlds[0] && m.worlds[0].backdrop) || "";
+  return openOn(state.backTo, frame(c, root, picture, [
+    entry(c, data, slides, notice),
     ...(seen ? rail("wtSeen", seen, true, SEEN_MAX, "Seguir viendo", "Continue watching") : []),
-    ...mosaic(m.worlds, !slides.length),
+    ...(m.worlds.length ? mosaic(m.worlds, !slides.length) : []),
     ...(day ? daily(data, day, ok) : []),
     ...section("wtTv", "TV en vivo", "Live TV", pv ? liveCards(pv.tv).slice(0, LIVE_MAX).map(channel) : []),
     ...(episodes ? rail("wtEps", episodes, true, ROW_MAX) : []),
@@ -218,6 +262,11 @@ export function mundosTvView(ctx, m, data, { ask = false } = {}) {
       return rail("wt-" + w.id, r, false, ROW_MAX, name(w.title, r.title), name(w.titleEn, r.titleEn));
     }),
     ...(premieres ? rail("wtNew", premieres, false, ROW_MAX) : []),
+    // the plain Home had a Radio row
+    ...(m.plain && pv ? section("wtRadio", "Radio", "Radio", liveCards(pv.radio).slice(0, LIVE_MAX).map(channel)) : []),
+    ...(m.plain && data ? section("wtMoods", "¿Qué te provoca?", "What are you in the mood for?", moodTiles().map(moodCell)) : []),
+    ...(m.loose || []).flatMap((r) => rail("wt-" + r.id, r, false, ROW_MAX)),
+    ...section("wtCols", "Colecciones", "Collections", cols.map(collectionCell)),
     ...(failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }] : []),
   ]));
@@ -227,14 +276,14 @@ export function mundosTvView(ctx, m, data, { ask = false } = {}) {
 export function worldTvView(ctx) {
   const state = (ctx && ctx.state) || {};
   const c = caps(ctx);
-  const w = state.day ? findDay(state.day) : findWorld(state.world);
+  const w = state.day ? findDay(state.day) : worldOf(state.world);
   const root = { onBack: "nav.home" };
   if (!w) {
     return frame(c, root, "", [{ type: "Text", key: "wMissT", color: "muted", padding: 48, ...twin("No encontramos esta colección.", "We could not find this collection.") }]);
   }
   const ok = shown();
   let lists;
-  if (w.rows && w.rows.length > 1) lists = w.rows.map((r) => ({ key: "wp-" + r.id, row: r, items: r.items.filter(ok).slice(0, PAGE_MAX) }));
+  if (w.rows && (w.rows.length > 1 || w.rows[0].ref)) lists = w.rows.map((r) => ({ key: "wp-" + r.id, row: r, items: r.items.filter(ok).slice(0, PAGE_MAX) }));
   else { // one list: rows of seven, as a grid a remote can walk
     const all = (w.rows ? w.rows[0].items : w.items).filter(ok);
     lists = Array.from({ length: Math.ceil(all.length / PAGE_ROW) }, (_, i) => ({ key: "wp" + i, items: all.slice(i * PAGE_ROW, (i + 1) * PAGE_ROW) }));
@@ -242,6 +291,7 @@ export function worldTvView(ctx) {
   const rows = lists.filter((l) => l.items.length).flatMap((l, i) => {
     const cells = l.items.map((x) => card(null, `${l.key}-${x.id}`, x));
     if (i === 0) cells[0].autofocus = true;
+    if (l.row && l.row.ref) cells.push(moreCell(l.key + "-more", l.row));
     return l.row ? [heading(l.key + "-title", l.row.title, l.row.titleEn), strip(l.key, cells)] : [{ ...strip(l.key, cells), padding: { bottom: 12 } }];
   });
   return frame(c, root, w.backdrop, [

@@ -5,7 +5,7 @@ import { screenEvent } from "../src/plugin.js";
 
 const store = new Map();
 const nodes = (n, out = []) => { if (n && typeof n === "object") { if (n.type) out.push(n); for (const v of Object.values(n)) if (Array.isArray(v)) v.forEach((c) => nodes(c, out)); else if (v && typeof v === "object") nodes(v, out); } return out; };
-const ctx = (device = "phone", state = {}) => ({ device, state, caps: ["immersive"], insets: { top: 24, bottom: 24, left: 0, right: 0 } });
+const ctx = (device = "phone", state = {}) => ({ device, state: { worldsTried: true, ...state }, caps: ["immersive"], insets: { top: 24, bottom: 24, left: 0, right: 0 } });
 const data = { at: 1, seenAt: 0, hidden: 0, genre: {}, fresh: [], rows: [] };
 
 test("Inicio: tarjeta 'agrega FYLMOTV a tu pantalla de inicio' una vez, solo en el teléfono y solo en Inicio", async () => {

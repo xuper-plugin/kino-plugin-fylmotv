@@ -180,7 +180,7 @@ test("routing: the resolver gate and settings stay std's; the catalog goes throu
   assert.ok(!settings.immersive && !nodes(settings).some((n) => n.key === "headerLogo"));
   const home = await screen({ state, ...phoneCtx(true), installed, route: main });
   assert.equal(home.immersive, true);
-  assert.ok(nodes(home).some((n) => n.key === "headerLogo"));
+  assert.ok(nodes(home).some((n) => n.key === "wBar"), "Inicio: Los mundos' own header");
   assert.deepEqual(checkScreenTree(home, "es", undefined, { apiVersion: 35 }).dropped, []);
 });
 

@@ -50,9 +50,9 @@ export function readMundos() {
   try { const b = kino.storage.get("mundos"); if (b) mem = parse(b); } catch { /* no copy, or a broken one */ }
   return mem;
 }
-/** Whether the file should be asked for: never downloaded, or more than 6 h ago. */
+/** Whether the file should be asked for: no copy that reads (none, damaged, refused), or one kept more than 6 h ago. */
 export function mundosStale(now = Date.now()) {
-  try { const at = Number(kino.storage.get("mundosAt")) || 0; return now - at > STALE_MS || at > now; } catch { return false; }
+  try { if (!readMundos()) return true; const at = Number(kino.storage.get("mundosAt")) || 0; return now - at > STALE_MS || at > now; } catch { return false; }
 }
 /** Downloads the file and keeps it; on any failure what was kept stays. Never throws. */
 export async function ensureMundos() {
@@ -84,6 +84,40 @@ export function mundosItem(ref) {
 export function dayOf(data, now = new Date()) {
   const l = data && data.daily;
   return l && l.length ? l[Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000) % l.length] : null;
+}
+const HERO_MAX = 5;
+/**
+ * The plain rows in the file's shape, for when there is no file: a world per row (Donghua rides with Anime), its picture the first
+ * wide one of its titles; a row with none joins the first world (`loose` when there is no world at all). No thresholds, no daily.
+ */
+export function mundosFromRows(data) {
+  const rows = list(data && data.rows).map((r) => ({ ...r, items: list(r.items).filter((c) => c && c.id && c.ref) })).filter((r) => r.items.length);
+  const groups = new Map();
+  for (const r of rows) {
+    if (r.id !== "home.1" && /^(seen$|home\.|sec\.)/.test(r.id)) continue;
+    const key = r.id === "cat.5" && rows.some((x) => x.id === "cat.1") ? "cat.1" : r.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ id: r.id.replace(".", "_"), title: r.title, titleEn: r.titleEn || r.title, ref: r.ref, items: r.items });
+  }
+  const used = new Set(), worlds = [], loose = [];
+  for (const [key, own] of groups) {
+    const all = own.flatMap((r) => r.items);
+    const pic = all.find((c) => c.backdrop && !used.has(c.backdrop)) || all.find((c) => c.backdrop);
+    if (!pic) { loose.push(...own); continue; }
+    used.add(pic.backdrop);
+    worlds.push({ id: "p_" + key.replace(".", "_"), title: own[0].title, titleEn: own[0].titleEn, backdrop: pic.backdrop, poster: all[0].poster, rows: own });
+  }
+  if (worlds.length) worlds[0] = { ...worlds[0], rows: [...worlds[0].rows, ...loose.splice(0)] };
+  // the hero: Tendencias, then the newest movie and series; else whatever opens a world
+  const hero = [], seen = new Set();
+  const add = (c, label, labelEn) => {
+    if (c && hero.length < HERO_MAX && !seen.has(c.id) && (c.poster || c.backdrop)) { seen.add(c.id); hero.push({ card: { ...c, poster: c.poster || c.backdrop }, label, labelEn }); }
+  };
+  const items = (id) => rows.find((r) => r.id === id)?.items || [];
+  for (const c of items("home.1").slice(0, 3)) add(c, "En tendencia", "Trending");
+  for (const id of ["recent", "recentTv"]) add(items(id)[0], "Recién agregada", "Just added");
+  if (!hero.length) for (const w of worlds) add(w.rows[0].items[0], w.title, w.titleEn);
+  return { plain: true, fresh: [], daily: [], worlds, loose, hero };
 }
 /** Forgets the copy in memory (tests). */
 export const clearMundos = () => { mem = null; };

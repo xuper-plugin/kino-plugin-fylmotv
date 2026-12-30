@@ -1,12 +1,14 @@
-// The Cine home on the phone: the hero carousel edge to edge under the floating pill and Search, then the rows. It is a pure view
-// of `data` (src/data/home.js loads it by an event); without data it draws skeletons, or a retry banner when the load failed.
+// Inicio is always "Los mundos" (src/ui/mundos.js, mundosTv.js), from the file or else from the plain rows. A section (Películas,
+// Series, a category) is the hero carousel edge to edge under the floating pill and Search, then its rows. Pure views of `data`
+// (src/data/home.js loads it by an event); without data they draw skeletons, or a retry banner when the load failed.
 import { caps } from "./caps.js";
 import { shell, snap, sp, navChips } from "./shell.js";
 import { heroSlides, heroView, heroSkeleton } from "./hero.js";
 import { homeRows } from "./rows.js";
 import { LOGO } from "../logo.js";
-import { readMundos, mundosStale } from "../data/mundos.js";
+import { readMundos, mundosStale, mundosFromRows } from "../data/mundos.js";
 import { worldsBody } from "./mundos.js";
+import { mundosTvView } from "./mundosTv.js";
 
 export const PIN_YES = "pinYes";
 export const PIN_NO = "pinNo";
@@ -15,20 +17,7 @@ export const askPin = (ctx) => !(ctx && ctx.device === "tv") && !homeBusy(ctx) &
 // Kino runs one call at a time and drops a go.addShortcut answered more than 5 s after the tap: the card waits until no homeTick is
 // due (the home's load or its TMDB logos), so an "Agregar" never queues behind one.
 const homeBusy = (ctx) => { const s = (ctx && ctx.state) || {}; return !!(s.homeLoad || s.homeLogo); };
-// flat on purpose (a Column, no Card): Kino allows 10 levels and the home's rows already sit 5 deep
-const pinInvite = () => ({ type: "Column", key: "home-pin", background: "surfaceVariant", radius: "large", padding: 16, gap: 12, children: [
-  { type: "Row", key: "home-pin-r", crossAxisAlignment: "center", gap: 12, children: [
-    { type: "CircleAvatar", key: "home-pin-av", image: LOGO, radius: 20, labelText: "FYLMOTV" },
-    { type: "Text", key: "home-pin-h", style: "p", bold: true, flex: 1, text: "Agrega FYLMOTV a tu pantalla de inicio", textEn: "Add FYLMOTV to your home screen" },
-  ] },
-  { type: "Text", key: "home-pin-s", style: "caption", color: "muted", text: "Ábrela de un toque, sin buscarla en Kino.", textEn: "Open it with one tap, without looking for it in Kino." },
-  { type: "Row", key: "home-pin-b", fill: true, justify: "end", gap: 8, children: [
-    { type: "TextButton", key: "home-pin-no", labelText: "Ahora no", labelTextEn: "Not now", onPressed: { event: PIN_NO } },
-    { type: "Button", variant: "primary", key: "home-pin-yes", icon: "add", labelText: "Agregar", labelTextEn: "Add", onPressed: { event: PIN_YES } },
-  ] },
-] });
-
-/** The same invite in one row, for "Los mundos" (the owner, 2026-12-26: the card was too big): the logo, a line, Add and a cross. */
+/** The invite, one row on Inicio (the owner, 2026-12-26: a card was too big): the logo, a line, Add and a cross. Flat: Kino's depth limit. */
 const pinRow = () => ({ type: "Row", key: "home-pin", background: "surface", radius: "large", padding: { top: 8, bottom: 8, start: 12, end: 4 }, gap: 8, crossAxisAlignment: "center", children: [
   { type: "Image", key: "home-pin-av", url: LOGO, aspect: "1:1", fit: "contain", w: 32, h: 32, radius: "medium", alt: "", altEn: "" },
   { type: "Text", key: "home-pin-h", style: "p", bold: true, flex: 1, maxLines: 2, text: "Ponla en tu pantalla de inicio", textEn: "Put it on your home screen" },
@@ -104,33 +93,56 @@ export const importingRows = (state, { compact = false, slim = false } = {}) => 
   ] }] }];
 };
 
-/** The home screen for [ctx] from [data] (or null while it is not in). `section` / `kind` let the sections reuse it. */
+const AGAIN_MS = 3 * 60 * 1000; // after a failed try, with Inicio left open
+/** Inicio's timers: the load one while something is loading or to be asked for; else, after a failed try, one that asks again later. */
+function inicioRoot(state, waiting) {
+  const load = loadRoot(state, waiting);
+  return load.every || !(state.homeFailed || (state.worldsTried && mundosStale())) ? load : { every: { ms: AGAIN_MS, event: HOME_RETRY } };
+}
+
+/**
+ * Inicio: the file's design, else the same design built from the rows; with neither, its loading page or its failure page.
+ * `broken`: drawing it threw, so only the failure page (nothing that could throw again is read).
+ */
+export function inicioView(ctx, data, { broken = false } = {}) {
+  const c = caps(ctx);
+  const state = { ...((ctx && ctx.state) || {}), ...(broken ? { homeFailed: true, homeLoad: false, homeLogo: false, importing: false, updating: false } : {}) };
+  const view = { ...ctx, state };
+  // mundos.json.gz is asked for by the load timer too, once per screen, when the copy is old or missing
+  const ask = !state.worldsTried && !state.homeFailed && mundosStale();
+  const m = broken ? null : readMundos() || (data ? mundosFromRows(data) : null);
+  const failed = !data && state.homeFailed === true;
+  const root = inicioRoot(state, (!data && !failed) || ask);
+  if (ctx && ctx.device === "tv") return mundosTvView(view, m, data, { root });
+  const invite = data && askPin(view) && !ask ? [pinRow()] : [];
+  const tail = data ? [] : !failed ? (m ? [railSkeleton(1)] : []) : m ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
+    action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }]
+    : [{ type: "Column", key: "homeFailed", gap: 16, padding: 32, crossAxisAlignment: "center", children: [
+      { type: "Text", key: "homeFailedText", style: "p", textAlign: "center", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog." },
+      { type: "ElevatedButton", key: "homeFailedRetry", icon: "refresh", labelText: "Reintentar", labelTextEn: "Retry", onPressed: HOME_RETRY }] }];
+  return shell(view, { section: "home", body: worldsBody(view, m, data, { top: invite, line: importingRows(state, { slim: true }), tail }), root, inset: false, bare: true });
+}
+
+/** Inicio (the default), or the section `section` / `kind` for [ctx] from [data] (null while it is not in). */
 export function homeView(ctx, data, { section = "home", kind } = {}) {
+  if (section === "home") return inicioView(ctx, data);
   const c = caps(ctx);
   const state = (ctx && ctx.state) || {};
   // A padding is on Kino's spacing scale (at most 48 dp): the rows clear a side inset of up to 48 dp, with the 16 dp margin only up
   // to 32 (more than 48 dp is not a cutout any phone reports; the hero's text is positioned, so it clears whatever the inset is).
   const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
   const tv = !!(ctx && ctx.device === "tv");
-  const inicio = section === "home" && !tv;
-  // mundos.json.gz is asked for by the load timer too, once per screen, when the copy is old or missing
-  const ask = section === "home" && !state.worldsTried && !state.homeFailed && mundosStale();
-  const worlds = inicio ? readMundos() : null;
-  const slides = data && !worlds ? heroSlides(data, kind) : [];
+  const slides = data ? heroSlides(data, kind) : [];
   const failed = !data && state.homeFailed === true;
   const head = slides.length ? heroView(ctx, slides) : data || failed ? { type: "Spacer", key: "heroGap", h: snap(c.insets.top + 56) } : heroSkeleton();
-  const rows = [...importingRows(state), ...(data ? homeRows(data, kind, { live: section === "home" })
+  const rows = [...importingRows(state), ...(data ? homeRows(data, kind)
     : failed ? [{ type: "MaterialBanner", key: "loadFailed", role: "error", text: "No pudimos cargar el catálogo.", textEn: "We could not load the catalog.",
       action: { label: "Reintentar", labelEn: "Retry", onTap: HOME_RETRY } }]
       : [railSkeleton(1), railSkeleton(2)])];
-  const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || (ctx && ctx.device === "tv") ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
+  const body = { type: "SingleChildScrollView", key: "home-scroll", ...(c.immersive || tv ? { positioned: { top: 0, left: 0, right: 0, bottom: 0 } } : { flex: 1 }), children: [
     head,
-    { type: "Column", key: "homeRows", gap: 24, padding: ctx && ctx.device === "tv" ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: ctx && ctx.device === "tv" ? rows : [navChips(section), ...(section === "home" && data && askPin(ctx) ? [pinInvite()] : []), ...rows] },
+    { type: "Column", key: "homeRows", gap: 24, padding: tv ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: tv ? rows : [navChips(section), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
-  const root = sectionRoot(state, section, (!data && !failed) || ask);
-  if (!worlds) return shell(ctx, { section, body, root, inset: false });
-  const invite = data && askPin(ctx) && !ask ? [pinRow()] : [];
-  const tail = data ? [] : failed ? rows.slice(-1) : [railSkeleton(1)];
-  return shell(ctx, { section, body: worldsBody(ctx, worlds, data, { top: invite, line: importingRows(state, { slim: true }), tail }), root, inset: false, bare: true });
+  return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });
 }

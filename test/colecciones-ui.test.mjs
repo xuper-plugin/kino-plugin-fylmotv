@@ -14,6 +14,9 @@ globalThis.kino = {
 const { ensureLivePreview, clearLive } = await import("../src/live/live.js");
 const { ensureColecciones, readColecciones, findColeccion, clearColecciones } = await import("../src/data/colecciones.js");
 const { homeRows } = await import("../src/ui/rows.js");
+const { homeView } = await import("../src/ui/home.js");
+/** Inicio from the plain rows: its blocks, in order. */
+const inicio = () => homeView({ device: "phone", state: { worldsTried: true } }, data).body.children.find((n) => n.key === "home-scroll").items;
 const { coleccionView } = await import("../src/ui/coleccion.js");
 const { screenEvent } = await import("../src/plugin.js");
 
@@ -21,39 +24,34 @@ const flat = (n) => [n, ...(n.children || []).flatMap(flat), ...(n.body ? flat(n
 const card = (i) => ({ id: "m" + i, ref: "m:" + i, title: "T" + i, kind: "movie", poster: "p", backdrop: "b" });
 const data = { rows: [{ id: "home.1", title: "Tendencias", titleEn: "Trending", items: Array.from({ length: 12 }, (_, i) => card(i + 1)) }] };
 
-test("colecciones: sin cargar no hay fila; cargadas van justo despues de Radio, un tile por coleccion", async () => {
+test("colecciones: sin cargar no hay fila; cargadas van en Inicio, un tile por coleccion", async () => {
   clearLive(); clearColecciones();
-  assert.ok(!homeRows(data, "all").some((n) => n.key === "colecciones"));
+  assert.ok(!inicio().some((n) => n.key === "colecciones"));
   await ensureLivePreview(); await ensureColecciones();
   assert.equal(readColecciones().length, 2);
   assert.equal(findColeccion("bond").title, "James Bond");
-  const rows = homeRows(data, "all");
-  assert.deepEqual(rows.map((n) => n.key).slice(0, 4), ["rail-live_tv", "top10", "rail-live_radio", "colecciones"]);
-  const tiles = flat(rows[3]).filter((x) => x.onTap);
-  assert.deepEqual(tiles.map((x) => x.onTap), ["col.bond", "col.padrino"]);
-  const img = flat(rows[3]).find((x) => x.type === "Image");
+  const keys = inicio().map((n) => n.key);
+  assert.ok(keys.indexOf("rail-live_tv") < keys.indexOf("colecciones") && keys.indexOf("colecciones") < keys.indexOf("rail-live_radio"), keys.join(","));
+  const block = inicio().find((n) => n.key === "colecciones");
+  assert.deepEqual(flat(block).filter((x) => x.onTap).map((x) => x.onTap), ["col.bond", "col.padrino"]);
+  const img = flat(block).find((x) => x.type === "Image");
   assert.equal(img.aspect, "2:3");
   assert.equal(img.h, 160);
   clearLive(); clearColecciones();
 });
 
-test("TV en vivo, Radio y las colecciones solo en Inicio: una categoría no las repite", async () => {
+test("TV en vivo, Radio y las colecciones solo en Inicio: una sección no las repite", async () => {
   clearLive(); clearColecciones();
   await ensureLivePreview(); await ensureColecciones();
-  const home = homeRows(data, "all").map((n) => n.key);
-  assert.ok(["rail-live_tv", "rail-live_radio", "colecciones"].every((k) => home.includes(k)));
-  const cat = homeRows(data, "all", { live: false }).map((n) => n.key);
-  assert.ok(!["rail-live_tv", "rail-live_radio", "colecciones"].some((k) => cat.includes(k)), "ni canales ni colecciones: " + cat.join(","));
-  const { sectionTree } = await import("../src/ui/section.js");
-  const keysOf = (n) => (n && typeof n === "object" ? [n.key, ...Object.values(n).flatMap((v) => (Array.isArray(v) ? v.flatMap(keysOf) : v && typeof v === "object" ? keysOf(v) : []))] : []);
-  const catTree = keysOf(sectionTree({ device: "phone", state: {} }, { ...data, rows: [...data.rows, { id: "sec.1.m", title: "Pelis", items: data.rows[0].items }] }, "cat.1"));
-  assert.ok(!catTree.includes("rail-live_tv") && !catTree.includes("colecciones"));
+  assert.ok(["rail-live_tv", "rail-live_radio", "colecciones"].every((k) => inicio().some((n) => n.key === k)));
+  const section = homeRows(data, "all").map((n) => n.key);
+  assert.ok(!["rail-live_tv", "rail-live_radio", "colecciones"].some((k) => section.includes(k)), "ni canales ni colecciones: " + section.join(","));
   clearLive(); clearColecciones();
 });
 
 test("canales: «Ver más» es la última tarjeta del bloque (no un botón en su encabezado)", async () => {
   clearLive(); await ensureLivePreview();
-  const tv = homeRows(data, "all").find((n) => n.key === "rail-live_tv");
+  const tv = inicio().find((n) => n.key === "rail-live_tv");
   const row = tv.children.find((c) => c.key === "rail-live_tv-row");
   const last = row.children[row.children.length - 1];
   assert.equal(last.key, "rail-live_tv-more");

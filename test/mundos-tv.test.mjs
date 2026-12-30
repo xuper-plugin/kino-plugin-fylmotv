@@ -158,11 +158,11 @@ test("no Telegram button on a TV, still on the phone", () => {
   assert.equal(tgDecorate(tree, ctx({ tg: { ...tg, welcome: true } })).body.key, "tgWelcome");
 });
 
-test("without the file the TV's home is today's, with the timer that asks for it", async () => {
+test("without the file the TV's home is the design from the rows, with the timer that asks for it", async () => {
   store.clear(); clearMundos(); clearTreeCache(); file = null;
   const t = draw({});
-  assert.ok(find(t, "tvRows") && !find(t, "tvPage") && t.every);
-  assert.ok(!draw().every);
+  assert.ok(find(t, "tvPage") && find(t, "w-p_home_1") && !find(t, "tvRows") && t.every);
+  assert.equal(draw().every.event, "homeRetry");
   file = full();
   assert.equal((await screenEvent({ name: "homeTick", state: {}, device: "tv" })).state.worldsTried, true);
   assert.ok(find(draw(), "tvPage"));

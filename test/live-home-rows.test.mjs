@@ -8,27 +8,29 @@ globalThis.kino = {
 };
 const require_gunzip = (b) => JSON.stringify(JSON.parse(globalThis.__x = require("node:zlib").gunzipSync(Buffer.from(b, "base64")).toString("utf8")));
 const { ensureLivePreview, clearLive } = await import("../src/live/live.js");
-const { homeRows } = await import("../src/ui/rows.js");
+const { homeView } = await import("../src/ui/home.js");
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const card = (i) => ({ id: "m" + i, ref: "m:" + i, title: "T" + i, kind: "movie", poster: "p", backdrop: "b" });
 const data = { rows: [{ id: "home.1", title: "Tendencias", titleEn: "Trending", items: Array.from({ length: 12 }, (_, i) => card(i + 1)) }] };
 
-test("homeRows: TV en vivo right before the Top 10, Radio right after; absent without preview", async () => {
+const flat = (n) => [n, ...(n.children || []).flatMap(flat)];
+const inicio = (d) => homeView({ device: "phone", state: { worldsTried: true } }, d).body.children.find((n) => n.key === "home-scroll").items;
+
+test("Inicio: TV en vivo before Radio, a tap plays the channel; absent without preview", async () => {
   clearLive();
-  assert.ok(!homeRows(data, "all").some((n) => n.key === "rail-live_tv"));
+  assert.ok(!inicio(data).some((n) => n.key === "rail-live_tv"));
   await ensureLivePreview();
-  const keys = homeRows(data, "all").map((n) => n.key);
-  assert.deepEqual(keys.slice(0, 3), ["rail-live_tv", "top10", "rail-live_radio"]);
-  const tv = homeRows(data, "all")[0];
-  const flat = (n) => [n, ...(n.children || []).flatMap(flat)];
+  const rows = inicio(data), keys = rows.map((n) => n.key);
+  assert.ok(keys.indexOf("rail-live_tv") >= 0 && keys.indexOf("rail-live_tv") < keys.indexOf("rail-live_radio"), keys.join(","));
+  const tv = rows.find((n) => n.key === "rail-live_tv");
   const cardOf = (n) => flat(n).find((x) => x.onTap);
   assert.equal(flat(tv).find((x) => x.type === "Text").text, "TV en vivo");
   assert.equal(cardOf(tv).onTap.go.title.ref, "tv:a");
   assert.equal(flat(tv).find((x) => x.type === "Image").fit, "contain");
-  assert.equal(cardOf(homeRows(data, "all")[2]).onTap.go.title.ref, "radio:b");
-  const none = homeRows({ rows: [] }, "all").map((n) => n.key);
-  assert.deepEqual(none.slice(0, 2), ["rail-live_tv", "rail-live_radio"]);
+  assert.equal(cardOf(rows.find((n) => n.key === "rail-live_radio")).onTap.go.title.ref, "radio:b");
+  const none = inicio({ rows: [] }).map((n) => n.key);
+  assert.ok(none.includes("rail-live_tv") && none.includes("rail-live_radio"));
   clearLive();
 });

@@ -4,9 +4,6 @@ import { nameOf } from "../genres.js";
 import { trendingOf, historySlides } from "./hero.js";
 import { numberArt } from "./brand.js";
 import { snap } from "./shell.js";
-import { channelRail } from "../live/card.js";
-import { readLivePreview, liveCards } from "../live/live.js";
-import { readColecciones } from "../data/colecciones.js";
 
 export const TOP_N = 10;
 
@@ -113,10 +110,10 @@ export function moodsNode({ row = false } = {}) {
 }
 
 /**
- * The rows of the home, in order: Seguir viendo (if any) · Top 10 · Nuevos capítulos · ¿Qué te provoca? · Estrenos · the rest
+ * The rows of a section, in order: Seguir viendo (if any) · Top 10 · Nuevos capítulos · ¿Qué te provoca? · Estrenos · the rest
  * (recent, categories). `data.noMoods` (a category section) leaves the mood tiles out; rows named `sec.*` belong to the sections. `data.rows` are the rows the catalog gave; a missing one is just left out.
  */
-export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false, live = true } = {}) {
+export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen = false } = {}) {
   const rows = data && Array.isArray(data.rows) ? data.rows : [];
   const by = (id) => rows.find((r) => r.id === id);
   const out = [];
@@ -124,13 +121,7 @@ export function homeRows(data, kind, { focus, topH, moodsRow = false, keepSeen =
   // the hero already shows the history: its row would repeat it
   if (seen && seen.items.length && (keepSeen || !historySlides(data, kind).length)) out.push(railNode(seen, { wide: true, focus }));
   const top = top10(data, kind);
-  const pv = live ? readLivePreview() : null; // TV en vivo y Radio: solo en Inicio, no en las categorías (`live` = es Inicio)
-  const liveRow = (id, es, en, list, more) => { const items = liveCards(list); if (items.length) out.push(channelRail("rail-" + slug(id), es, en, items, more)); };
-  if (pv) liveRow("live.tv", "TV en vivo", "Live TV", pv.tv, "nav.tv");
   if (top.length) out.push(top10Node(top, { ...(topH ? { h: topH } : {}), focus }));
-  if (pv) liveRow("live.radio", "Radio", "Radio", pv.radio, "nav.radio");
-  const cols = live ? (readColecciones() || []).filter((c) => c.poster) : []; // las colecciones también: solo en Inicio
-  if (cols.length) out.push(coleccionesNode(cols));
   const news = by("home.4");
   if (news && news.items.length) out.push(railNode(news, { focus }));
   if (!(data && data.noMoods)) out.push(moodsNode({ row: moodsRow }));

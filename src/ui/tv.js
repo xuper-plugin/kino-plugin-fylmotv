@@ -1,4 +1,4 @@
-// The Cine home on the TV: the backdrop of the focused title behind everything, its text and a play button top left, the rows below.
+// A Cine section on the TV (Inicio is Los mundos: src/ui/home.js): the backdrop of the focused title behind everything, its text and a play button top left, the rows below.
 // With Kino's focusDetails (`caps.focusDetails`) the backdrop, title, line and play button are SLOTS Kino fills from the `focusData`
 // of the focused card, with no call to the plugin; without it they are the first slide's, fixed. It is a pure view of `data`
 // (src/data/home.js loads it by an event) and reuses the phone's rows (src/ui/rows.js) and hero helpers (src/ui/hero.js).
@@ -8,8 +8,6 @@ import { scrimDown, scrimRight } from "./brand.js";
 import { heroSlides, lineOf } from "./hero.js";
 import { homeRows } from "./rows.js";
 import { homeView, sectionRoot, importingRows } from "./home.js";
-import { readMundos, mundosStale } from "../data/mundos.js";
-import { mundosTvView } from "./mundosTv.js";
 
 export const INFO_H = 240; // dp: the top left block (clear of the nav, the title, its line, the button)
 const NAV_CLEAR = 64; // dp under the screen's top: the nav's row
@@ -32,13 +30,10 @@ export function focusDataOf(data, card, withLogo = false) {
   };
 }
 
-/** The TV's home (or section) screen for [ctx] from [data]; without data it is the loading view of the phone's home. */
+/** The TV's Inicio (the default) or section screen for [ctx] from [data]; without data it is the phone's loading view. */
 export function tvHomeView(ctx, data, { section = "home", kind } = {}) {
+  if (section === "home" || !data) return homeView(ctx, data, { section, kind });
   const state = (ctx && ctx.state) || {};
-  const ask = section === "home" && !state.worldsTried && !state.homeFailed && mundosStale();
-  const worlds = section === "home" ? readMundos() : null;
-  if (worlds) return mundosTvView(ctx, worlds, data, { ask });
-  if (!data) return homeView(ctx, data, { section, kind });
   const c = caps(ctx);
   const fd = c.focusDetails;
   const side = sp(48 + c.insets.left);
@@ -49,7 +44,7 @@ export function tvHomeView(ctx, data, { section = "home", kind } = {}) {
   const fl = fd && c.focusLogo;
   let firstLogo = "";
   const focus = (card) => { const f = focusDataOf(data, card, fl); if (!first) first = { card, f }; if (!firstBackdrop && f.backdrop) firstBackdrop = f.backdrop; if (!firstLogo && f.logo) firstLogo = f.logo; return f; };
-  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, live: section === "home", ...(fd ? { focus } : {}) });
+  const rows = homeRows(data, kind, { topH: POSTER_H, moodsRow: true, keepSeen: true, ...(fd ? { focus } : {}) });
 
   // what the slots hold at first (Kino reads the first focusData itself; the same here keeps the screen right until it does)
   const lead = fd && first ? { title: first.f.title, sub: first.f.subtitle, subEn: first.f.subtitleEn, backdrop: first.f.backdrop, slide: first.card }
@@ -84,5 +79,5 @@ export function tvHomeView(ctx, data, { section = "home", kind } = {}) {
     positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 }, children: rows };
   // the import banner stays put at the head's right: inside the rows, the focus Kino gives the first card scrolled it off the screen
   const banner = importingRows(ctx && ctx.state, { compact: true }).map((b) => ({ ...b, positioned: { top: NAV_CLEAR, right: 48 + c.insets.right, width: "30%" } }));
-  return shell(ctx, { section, body: [info, list, ...banner], back, root: sectionRoot(state, section, ask), inset: false });
+  return shell(ctx, { section, body: [info, list, ...banner], back, root: sectionRoot(state, section), inset: false });
 }

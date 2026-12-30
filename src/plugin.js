@@ -26,7 +26,7 @@ import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
-import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO } from "./ui/home.js";
+import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO, inicioView } from "./ui/home.js";
 import { sectionTree, clearTreeCache } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive, liveCats, adultCat, nativeList } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
@@ -733,12 +733,18 @@ async function catalogView(c, settings) {
   if (section === "4k") return fourkView(c);
   if (section === "col") return coleccionView(c);
   if (section === "world") return c.device === "tv" ? worldTvView(c) : worldView(c);
-  const data = readHome();
-  // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
-  // (not after a failed read: its Retry banner is there)
-  const st = c.state || {};
-  const stale = data && !st.homeLoad && !st.homeFailed && !st.importing && homeStale(); // while importing the catalog moves every tick: the end of the import reloads it
-  return sectionTree(stale ? { ...c, state: { ...st, homeLoad: true } } : c, data, section);
+  try {
+    const data = readHome();
+    // what the data was read from changed meanwhile (a play wrote the history, a title was hidden): the screen asks for it again, once
+    // (not after a failed read: its Retry banner is there)
+    const st = c.state || {};
+    const stale = data && !st.homeLoad && !st.homeFailed && !st.importing && homeStale(); // while importing the catalog moves every tick: the end of the import reloads it
+    return sectionTree(stale ? { ...c, state: { ...st, homeLoad: true } } : c, data, section);
+  } catch (e) {
+    if (section !== "home") throw e;
+    try { kino.log("Inicio failed: " + ((e && (e.code || e.message)) || e)); } catch { /* no log */ }
+    return inicioView(c, null, { broken: true }); // the design's failure page, never a blank screen
+  }
 }
 
 /**
@@ -753,7 +759,7 @@ async function navigate(ev, section) {
   if (section === "explore") return route === "explore" ? { state: {} } : { route: { push: "explore" }, state: { ex: exState(state), section: under } };
   // the menu remembers where it was opened (Back returns there); from Explorar that is the section under it
   const from = under;
-  const out = { state: { section, homeLoad: homeStale(), homeLogo: logosWanted(), homeFailed: false, ...(section === "menu" ? { from } : {}) } };
+  const out = { state: { section, homeLoad: homeStale(), homeLogo: logosWanted(), homeFailed: false, ...(section === "home" ? { worldsTried: false } : {}), ...(section === "menu" ? { from } : {}) } };
   return route ? { ...out, route: { pop: true } } : out;
 }
 
@@ -864,7 +870,7 @@ const progressNow = () => { const s = status(); return s.total ? Math.min(1, s.c
 
 /** The catalog is ready: the flags of the step, and the home data to be read when it is not in (or is stale). */
 function ready(ev, extra = {}) {
-  return { state: { ...extra, ready: true, ...(homeStale() ? { homeLoad: true } : {}), homeLogo: logosWanted() } };
+  return { state: { ...extra, ready: true, ...(homeStale() ? { homeLoad: true } : {}), homeLogo: logosWanted(), homeFailed: false, worldsTried: false } };
 }
 
 export async function screenEvent(ev) {
@@ -1002,7 +1008,7 @@ export async function screenEvent(ev) {
         }
       }
       case HOME_RETRY:
-        return { state: { homeLoad: true, homeFailed: false, homeGen: nextHomeGen(ev && ev.state) } };
+        return { state: { homeLoad: true, homeFailed: false, worldsTried: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": { // the timer of a live page with no list yet: loads it
         const kind = ev && ev.state && ev.state.section === "radio" ? "radio" : "tv";
         return { state: { liveFailed: !(await ensureLive(kind)), liveAt: Date.now() } };

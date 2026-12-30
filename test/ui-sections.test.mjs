@@ -149,7 +149,7 @@ for (const device of ["phone", "tv"]) {
         biggest = Math.max(biggest, n);
         assert.ok(n <= 600, `${k}: ${n} nodes`);
         assert.ok(nodes(tree).filter((x) => x.animate).length <= 24, k);
-        assert.ok(depth(tree) <= 8, `${k}: depth ${depth(tree)}`);
+        assert.ok(depth(tree) <= (k === "home" ? 10 : 8), `${k}: depth ${depth(tree)}`); // Inicio is "Los mundos"
         for (const e of eventsOf(tree)) assert.match(e, EVENT, `${k}: ${e}`);
         const keys = nodes(tree).map((x) => x.key).filter(Boolean);
         assert.equal(new Set(keys).size, keys.length, `${k}: keys are unique`);
@@ -163,7 +163,7 @@ for (const device of ["phone", "tv"]) {
 
 test("the menu lists Inicio, Películas, Series, Anime..Donghua, Explorar, Seguir viendo and Ajustes, each with its event; the one it came from is marked", () => {
   const tree = menuView(ctx("phone", ON, { section: "menu", from: "kind.s" }));
-  const tiles = nodes(tree).filter((n) => n.type === "ListTile");
+  const tiles = nodes(tree).filter((n) => n.type === "ListTile" && n.key !== "menu-refresh");
   assert.deepEqual(tiles.map((t) => t.title), ["Inicio", "Películas", "Series", "Anime", "Doramas", "Documentales", "Animados", "Donghua", "Explorar", "Seguir viendo", "TV", "Radio", "Contenido 4K", "Ajustes"]);
   assert.deepEqual(tiles.map((t) => t.onTap), [...SECTIONS.map((s) => "nav." + s.id), "openSettings"]);
   for (const t of tiles.slice(0, -1)) assert.ok(navSection(t.onTap), t.onTap);
@@ -251,7 +251,7 @@ test("the nav events through the plugin: each section loads the data, draws its 
     }
     const tree = await draw(plugin, state);
     assert.deepEqual(check(tree).dropped, [], name);
-    assert.ok(nodes(tree).some((n) => n.key === "headerLogo"), name);
+    assert.ok(nodes(tree).some((n) => n.key === (section === "home" ? "wMosaic" : "headerLogo")), name);
     assert.ok(!nodes(tree).some((n) => n.key === "tabsRow" || n.type === "TabBar"), "no std tabs");
     if (section === "kind.m") assert.ok(nodes(tree).filter((n) => n.type === "titleRail").every((r) => r.items.every((i) => i.kind === "movie")));
     if (section === "seen") assert.ok(nodes(tree).some((n) => n.key === "seenEmpty"), "nothing played yet");
@@ -448,8 +448,8 @@ test("nav names: only the five categories; a section the state names wrongly is 
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state, homeLoad: false };
   for (const section of ["cat.9", "kind.x", "explore", 7, "nope"]) {
     const t = await draw(plugin, { ...state, section });
-    assert.ok(nodes(t).some((n) => n.key === "headerLogo"), String(section));
-    assert.ok(!nodes(t).some((n) => n.key === "heroSkeleton"), "not a loading screen: " + section);
+    assert.ok(nodes(t).some((n) => n.key === "wMosaic"), String(section));
+    assert.ok(!nodes(t).some((n) => n.key === "wWaitPoster"), "not a loading screen: " + section);
     assert.ok(!t.every || ![].concat(t.every).some((e) => /^homeTick/.test(e.event)), "no load timer: " + section);
   }
   const t = sectionTree(ctx("phone", ON), full(), "cat.9");
@@ -489,7 +489,7 @@ test("a play (history) or a hidden title changes what the sections read: the scr
   assert.equal(timers(t).length, 1, "the history moved: the data is read again");
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state };
   assert.equal(timers(await draw(plugin, state)).length, 0);
-  assert.ok(nodes(await draw(plugin, state)).some((n) => n.key === "slide-m1"), "and the hero shows it");
+  assert.ok(nodes(await draw(plugin, state)).find((n) => n.key === "rail-seen").items.some((i) => i.id === "m1"), "and Seguir viendo shows it");
   globalThis.kino.storage.set("noCopy", JSON.stringify([["2", Date.now()]]));
   assert.equal(timers(await draw(plugin, state)).length, 1, "a hidden title too");
 });

@@ -6,7 +6,6 @@ import { shell, sp } from "./shell.js";
 import { homeView, sectionRoot, importingRows } from "./home.js";
 import { tvHomeView } from "./tv.js";
 import { nameOf } from "../genres.js";
-import { readMundos, mundosStale } from "../data/mundos.js";
 
 export const MIN_ROW = 3; // a filtered row with fewer titles is left out (the history and the curated rows may be shorter)
 const KIND = { "kind.m": ["m", "movie"], "kind.s": ["s", "series"] };
@@ -95,11 +94,9 @@ export function sectionTree(ctx, data, section) {
   const build = () => (section === "home" ? ((ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data))
     : section === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section));
   const state = (ctx && ctx.state) || {};
-  // "Los mundos" also depends on the day and its own file: built each time
-  if (section === "home" && readMundos()) return build();
-  if (!data || state.homeLoad || state.importing || state.updating || state.homeFailed) return build();
-  // a home still to ask for that file carries the timer: kept apart from the one that does not
-  const key = cacheKey(ctx, section, data) + (section === "home" && !state.worldsTried && mundosStale());
+  // Inicio depends on more than the key (the file, its day, its timers): built each time
+  if (section === "home" || !data || state.homeLoad || state.importing || state.updating || state.homeFailed) return build();
+  const key = cacheKey(ctx, section, data);
   const hit = cache.get(key);
   if (hit) return hit;
   const tree = build();

@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { checkScreenTree, countNodes } from "../sdk/screen.mjs";
 import { heroSlides } from "../src/ui/hero.js";
 import { top10, moodTiles, moodsNode } from "../src/ui/rows.js";
-import { homeView, isHomeTick, homeTickEvent } from "../src/ui/home.js";
+import { homeView as view, isHomeTick, homeTickEvent } from "../src/ui/home.js";
+// Inicio is "Los mundos" (test/always-new-home.test.mjs): this hero-and-rows layout is drawn by the sections.
+const homeView = (c, d, o = {}) => view(c, d, { section: "kind.m", ...o });
 
 const INSETS = { top: 37, bottom: 24, left: 8, right: 12 };
 const ctx = (on, state = {}) => ({ device: "phone", state, ...(on ? { caps: ["immersive", "focusDetails"], insets: INSETS } : {}) });
@@ -203,14 +205,14 @@ async function setup(titles, curated) {
 const ev = (name, state) => ({ name, state, route: main, device: "phone" });
 const draw = (plugin, state, on = true) => plugin.screen({ ...ctx(on), state, installed, route: main });
 
-test("phone home through the plugin: open asks for the data, the timer loads it, the tree draws hero and rows", async () => {
+test("phone home through the plugin: open asks for the data, the timer loads it, the tree draws the design from the rows", async () => {
   const titles = [...range(1, 12).map((i) => mv(i)), ...range(21, 30).map(sr)];
   const { plugin } = await setup(titles, [{ r: 1, ids: range(1, 12).map(String) }, { r: 4, ids: range(21, 28).map(String) }, { r: 5, ids: range(5, 12).map(String) }]);
   let state = (await plugin.screenEvent(ev("open", {}))).state;
   assert.equal(state.homeLoad, true, "no data yet: the load is asked for");
   const wait = await draw(plugin, state);
   assert.ok([].concat(wait.every).some((e) => e.event === "homeTick" && e.ms === 1000), "the load timer (beside the catch-up's)");
-  assert.ok(nodes(wait).some((n) => n.key === "heroSkeleton"));
+  assert.ok(nodes(wait).some((n) => n.key === "wWaitPoster"));
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state };
   assert.equal(state.homeLoad, false);
   const tree = await draw(plugin, state);
@@ -218,20 +220,19 @@ test("phone home through the plugin: open asks for the data, the timer loads it,
   const r = check(tree);
   assert.deepEqual(r.dropped, []);
   console.log(`home phone (plugin): ${countNodes(r.tree)} nodes`);
-  const all = nodes(tree);
-  assert.deepEqual(all.filter((n) => n.key && n.key.startsWith("watch-")).map((n) => n.key), ["watch-m1", "watch-m2", "watch-m3", "watch-m4", "watch-m5"]);
-  const col = all.find((n) => n.key === "homeRows");
-  assert.deepEqual(col.children.map((n) => n.key).slice(0, 5), ["navChips", "top10", "rail-home_4", "moods", "rail-home_5"]);
-  assert.ok(col.children.find((n) => n.key === "rail-home_4").items.every((i) => /^T\d+ · E\d+$/.test(i.badges[0])), "the latest episode as the badge");
+  const items = nodes(tree).find((n) => n.key === "home-scroll").items.map((n) => n.key);
+  assert.deepEqual(items.filter((k) => /^(wHeroRow|wMosaic|moods|rail-home_[45])$/.test(k)), ["wHeroRow", "wMosaic", "moods", "rail-home_4", "rail-home_5"]);
+  assert.ok(nodes(tree).find((n) => n.key === "rail-home_4").items.every((i) => /^T\d+ · E\d+$/.test(i.badges[0])), "the latest episode as the badge");
   state = { ...state, ...(await plugin.screenEvent(ev("nav.home", state))).state };
   assert.ok(!state.homeLoad, "the data in memory is not read again");
 });
 
 test("phone home: with no curated rows the hero is the newest with a backdrop and there is no Top 10", async () => {
-  const { plugin } = await setup([...range(1, 6).map((i) => mv(i, i === 6 ? { nob: true } : {})), mv(7, { nob: true }), sr(8)]);
+  const { plugin, data } = await setup([...range(1, 6).map((i) => mv(i, i === 6 ? { nob: true } : {})), mv(7, { nob: true }), sr(8)]);
   let state = (await plugin.screenEvent(ev("open", {}))).state;
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state };
-  const tree = await draw(plugin, state);
+  assert.deepEqual(check(await draw(plugin, state)).dropped, []);
+  const tree = homeView(ctx(true), data.readHome());
   assert.deepEqual(check(tree).dropped, []);
   const all = nodes(tree);
   assert.equal(all.filter((n) => n.key && n.key.startsWith("watch-")).length, 5);
@@ -254,10 +255,10 @@ test("phone home: a failing load shows the retry; retry asks again; without caps
 
 test("home data: the languages of a title, its first genre and its languages reach the hero", async () => {
   const titles = [{ ...mv(1), l: "SL" }, { ...mv(2), l: "E" }, mv(3), { ...sr(4), l: "LES" }, mv(5), mv(6)];
-  const { plugin } = await setup(titles, [{ r: 1, ids: ["4", "1", "2", "3", "5", "6"] }]);
+  const { plugin, data } = await setup(titles, [{ r: 1, ids: ["4", "1", "2", "3", "5", "6"] }]);
   let state = (await plugin.screenEvent(ev("open", {}))).state;
   state = { ...state, ...(await plugin.screenEvent(ev("homeTick", state))).state };
-  const all = nodes(await draw(plugin, state));
+  const all = nodes(homeView(ctx(true), data.readHome()));
   assert.equal(all.find((n) => n.key === "slideLangs-s4").text, "Latino · Castellano · Subtitulado");
   assert.equal(all.find((n) => n.key === "slideLangs-s4").textEn, "Latin Spanish · Castilian · Subtitled");
   assert.equal(all.find((n) => n.key === "slideLangs-m1").text, "Latino · Subtitulado", "in the fixed order, whatever the order of the record");

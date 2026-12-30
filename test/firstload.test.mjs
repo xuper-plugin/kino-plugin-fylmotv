@@ -114,13 +114,14 @@ test("the gate ends once part 1 is in; the rest imports behind the rows with a d
   state = { ...state, ...((await screenEvent(ev("homeTick", state))) || {}).state };
   assert.equal(state.homeLoad, false, "the home data is in (from the partial catalog)");
   const tree = await screen({ state, device: "phone", installed, route: main });
-  const all = nodes(tree);
-  assert.ok(!all.some((n) => n.key === "gateBar"), "no gate");
+  assert.ok(!nodes(tree).some((n) => n.key === "gateBar"), "no gate");
+  assert.equal(nodes(tree).find((n) => n.key === "importingText").text, "Preparando catálogo", "Inicio's thin line");
   const rowsTree = nodes(await screen({ state: { ...state, section: "kind.m" }, device: "phone", installed, route: main }));
   assert.ok(rowsTree.some((n) => n.type === "titleRail" && n.items.length > 0), "rows from what is in");
-  // the label is on the default home section (the Cine home), the phone's and the TV's
+  // Inicio (phone and TV) has the thin line with its percentage; a section has the whole banner
   const tv = nodes(await screen({ state, device: "tv", installed, route: main }));
-  assert.equal(tv.find((n) => n.key === "importingText").text, `Descargando catálogo… ${state.importPct} %`, "on the TV's home too");
+  assert.equal(tv.find((n) => n.key === "importingCount").text, `${state.importPct} %`, "on the TV's home too");
+  const all = nodes(await screen({ state: { ...state, section: "kind.m" }, device: "phone", installed, route: main }));
   // the banner (owner's ask, 2026-12-12, as Kawaii's): a card with the percentage, a bar and how many titles are in
   assert.equal(all.find((n) => n.key === "importing").type, "Card", "the banner");
   const label = all.find((n) => n.key === "importingText");
@@ -134,8 +135,8 @@ test("the gate ends once part 1 is in; the rest imports behind the rows with a d
   const pct = state.importPct;
   for (const device of ["phone", "tv"]) {
     const t = nodes(await screen({ state, device, installed, route: main }));
-    const btn = t.find((n) => n.key === "searchButton" || n.key === "nav-search");
-    assert.equal(btn.onPressed, "searchWait", device + ": the search button waits");
+    const btn = t.find((n) => n.key === "searchButton" || n.key === "tvNav-search");
+    assert.equal(btn.onPressed || btn.onTap, "searchWait", device + ": the search button waits");
   }
   const w = await screenEvent(ev("searchWait", state));
   assert.match(w.toast.text, /^Espera a que termine de importarse el catálogo \(\d+ %\)\. La búsqueda se activa al terminar\.$/);

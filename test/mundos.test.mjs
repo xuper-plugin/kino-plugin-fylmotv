@@ -105,12 +105,12 @@ test("the file: raw copy, kept in storage, stale after 6 h, a failed read leaves
   assert.equal((await ensureMundos()).worlds.length, 11, "offline");
 });
 
-test("without the file Inicio is today's; the tick asks for it once, on the phone and on the TV", async () => {
+test("without the file Inicio is the design from the rows; the tick asks for it, on the phone and on the TV", async () => {
   reset();
   const t = homeView(ctx(), home());
-  assert.ok(find(t, "navChips") && !find(t, "wMosaic"));
+  assert.ok(!find(t, "navChips") && find(t, "wMosaic") && find(t, "w-p_recent"));
   assert.equal(t.every.event, "homeTick");
-  assert.ok(!homeView(ctx({ worldsTried: true }), home()).every);
+  assert.equal(homeView(ctx({ worldsTried: true }), home()).every.event, "homeRetry", "asked again after a while");
   reset();
   for (const device of ["phone", "tv"]) {
     hits = [];
