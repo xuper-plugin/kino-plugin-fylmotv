@@ -79,7 +79,7 @@ const STATES = {
   "a copy a year old": async () => { keepData(); await keepFile(); store.set("mundosAt", String(Date.now() - 365 * 86400e3)); return { worldsTried: true }; },
   "the rows alone": async () => { keepData(); return { worldsTried: true }; },
   "the rows with no wide picture": async () => { const d = data(); for (const r of d.rows) r.items = r.items.map(({ backdrop, ...c }) => c); keepData(d); return { worldsTried: true }; },
-  "the view throwing": async () => { const d = data(); d.rows[1].items = [null]; keepData(d); return { worldsTried: true }; },
+  "the view throwing": async () => { const d = data(); delete d.rows[1].id; keepData(d); return { worldsTried: true }; },
 };
 
 for (const [name, arrange] of Object.entries(STATES)) {
@@ -87,7 +87,9 @@ for (const [name, arrange] of Object.entries(STATES)) {
     test(`always the design, ${device}: ${name}`, async () => {
       reset();
       const state = await arrange();
-      console.log(`${device} ${name}: ${design(await screen(ctx(device, state)), device, name)} nodes`);
+      const t = await screen(ctx(device, state));
+      console.log(`${device} ${name}: ${design(t, device, name)} nodes`);
+      if (name === "the view throwing") assert.match(find(t, "homeFailedText")?.text || "", /No pudimos/, "the failure page");
     });
   }
 }
@@ -182,4 +184,56 @@ test("the fullest page from the rows", async () => {
     console.log(`fullest ${device}: ${design(t, device, "fullest")} nodes`);
     assert.ok(find(t, device === "tv" ? "wtCol-c0" : "col-c0"), device + " colecciones");
   }
+});
+
+test("only the file failed: the 3 minute timer asks for the file alone; a failed Home read is loaded again", async () => {
+  for (const device of ["phone", "tv"]) {
+    reset(); keepData();
+    const state = { worldsTried: true };
+    const t = await screen(ctx(device, state));
+    assert.equal(timers(t)[0].event, "homeFileRetry", device);
+    const again = { ...state, ...(await screenEvent({ name: "homeFileRetry", state, device })).state };
+    assert.ok(!again.homeLoad, device + ": the rows are not read again");
+    assert.equal(again.worldsTried, false);
+    assert.equal(timers(await screen(ctx(device, again)))[0].event, "homeTick.1");
+    const kept = store.get("ui1:home");
+    const out = await screenEvent({ name: "homeTick.1", state: again, device });
+    assert.deepEqual(out.state, { worldsTried: true });
+    assert.equal(store.get("ui1:home"), kept);
+    assert.ok(hits.some((u) => /mundos/.test(u)));
+    const failed = await screen(ctx(device, { worldsTried: true, homeFailed: true }));
+    assert.equal(timers(failed)[0].event, "homeRetry", device);
+    assert.equal((await screenEvent({ name: "homeRetry", state: {}, device })).state.homeLoad, true);
+  }
+});
+
+test("Recargar is in the TV's menu too", async () => {
+  reset();
+  assert.equal(find(await screen(ctx("tv", { section: "menu" })), "menu-refresh")?.onTap, "refreshCatalog");
+});
+
+test("TV, rows page: Back from a collection lands on its tile", async () => {
+  const cols = { v: 1, collections: [{ id: "bond", title: "Bond", titleEn: "Bond", poster: "https://image.tmdb.org/s.jpg", items: [{ id: "m1", ref: "m:1", title: "No", kind: "movie", poster: "p" }] }] };
+  const { ensureColecciones, clearColecciones } = await import("../src/data/colecciones.js");
+  reset(); keepData(); clearColecciones();
+  const was = globalThis.kino.fetch;
+  globalThis.kino.fetch = async (u) => (/colecciones/.test(u) ? gz(cols) : { ok: false, status: 404 });
+  await ensureColecciones();
+  const open = await screenEvent({ name: "col.bond", state: {}, device: "tv" });
+  const back = await screenEvent({ name: "nav.home", state: open.state, device: "tv" });
+  globalThis.kino.fetch = was;
+  assert.equal(back.focus, "wtCol-bond");
+  const t = await screen(ctx("tv", { worldsTried: true, ...back.state }));
+  assert.deepEqual(nodes(t).filter((n) => n.autofocus).map((n) => n.key), ["wtCol-bond"]);
+  clearColecciones();
+});
+
+test("a damaged copy is unpacked once, not on every read", async () => {
+  reset(); store.set("mundos", "nope");
+  const was = globalThis.kino.crypto.gunzip;
+  let n = 0;
+  globalThis.kino.crypto.gunzip = (b) => { n++; return was(b); };
+  for (let i = 0; i < 3; i++) assert.equal(mundosStale(), true);
+  assert.equal(n, 1);
+  globalThis.kino.crypto.gunzip = was;
 });

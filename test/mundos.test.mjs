@@ -110,7 +110,7 @@ test("without the file Inicio is the design from the rows; the tick asks for it,
   const t = homeView(ctx(), home());
   assert.ok(!find(t, "navChips") && find(t, "wMosaic") && find(t, "w-p_recent"));
   assert.equal(t.every.event, "homeTick");
-  assert.equal(homeView(ctx({ worldsTried: true }), home()).every.event, "homeRetry", "asked again after a while");
+  assert.equal(homeView(ctx({ worldsTried: true }), home()).every.event, "homeFileRetry", "the file alone, after a while");
   reset();
   for (const device of ["phone", "tv"]) {
     hits = [];
@@ -155,7 +155,7 @@ test("Inicio's order, no chips, and within the limits with everything full", asy
   valid(homeView(ctx(state, false), home()), "home with Kino's bar");
   valid(homeView(ctx({ worldsTried: true }), null), "home loading");
   assert.ok(find(menuView(ctx()), "menu-refresh"));
-  assert.ok(!find(menuView({ device: "tv" }), "menu-refresh"));
+  assert.ok(find(menuView({ device: "tv" }), "menu-refresh"));
 });
 
 test("a world's page and a day's: rails, or a grid when there is one row; Back to Inicio", async () => {

@@ -79,5 +79,5 @@ export function tvHomeView(ctx, data, { section = "home", kind } = {}) {
     positioned: { top: INFO_H, left: 0, right: 0, bottom: 0 }, children: rows };
   // the import banner stays put at the head's right: inside the rows, the focus Kino gives the first card scrolled it off the screen
   const banner = importingRows(ctx && ctx.state, { compact: true }).map((b) => ({ ...b, positioned: { top: NAV_CLEAR, right: 48 + c.insets.right, width: "30%" } }));
-  return shell(ctx, { section, body: [info, list, ...banner], back, root: sectionRoot(state, section), inset: false });
+  return shell(ctx, { section, body: [info, list, ...banner], back, root: sectionRoot(state), inset: false });
 }

@@ -45,7 +45,7 @@ export function sectionData(data, key) {
   return { ...data, rows, fresh: mix.filter((c) => c.backdrop), noMoods: true };
 }
 
-const emptyView = (ctx, section) => shell(ctx, { section, root: sectionRoot(ctx && ctx.state, section), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
+const emptyView = (ctx, section) => shell(ctx, { section, root: sectionRoot(ctx && ctx.state), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
   { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin("Todavía no hay títulos aquí.", "No titles here yet.") },
   { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin("Vuelve cuando termine de importarse el catálogo.", "Come back when the catalog has finished importing.") }] } });
 
@@ -71,7 +71,7 @@ export function seenView(ctx, data) {
     : !items.length ? [{ type: "Text", key: "seenEmpty", color: "muted", ...twin("Aún no has visto nada. Lo que reproduzcas aparece aquí.", "You have not watched anything yet. What you play shows up here.") }]
       : [{ type: "titleGrid", key: "seenGrid", items, columns: tv ? 6 : 3, flex: 1, done: true }];
   const body = { type: "Column", key: "seenPage", flex: 1, gap: 12, padding: side, children: [...importingRows(state), heading, ...content] };
-  return shell(ctx, { section: "seen", body, root: sectionRoot(state, "seen", !data && state.homeFailed !== true) });
+  return shell(ctx, { section: "seen", body, root: sectionRoot(state, !data && state.homeFailed !== true) });
 }
 
 // ---- the tree cache ----

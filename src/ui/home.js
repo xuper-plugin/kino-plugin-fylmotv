@@ -27,6 +27,7 @@ const pinRow = () => ({ type: "Row", key: "home-pin", background: "surface", rad
 
 export const HOME_TICK = "homeTick"; // the timer event that loads the data (a state flag `homeLoad` keeps it running)
 export const HOME_RETRY = "homeRetry";
+export const FILE_RETRY = "homeFileRetry"; // only the file failed: the rows are not read again
 const LOAD_MS = 1000; // Kino's shortest timer
 
 const gen = (state) => { const n = Math.trunc(Number(state && state.homeGen)); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -49,7 +50,7 @@ const railSkeleton = (n) => ({ type: "Column", key: "skel" + n, gap: 8, children
 ] });
 
 /** The root fields of a section's screen: the load timer, and Back to the first section from any other one. */
-export const sectionRoot = (state, section, waiting = false) => ({ ...loadRoot(state, waiting), ...(section === "home" ? {} : { onBack: "nav.home" }) });
+export const sectionRoot = (state, waiting = false) => ({ ...loadRoot(state, waiting), onBack: "nav.home" });
 
 const pctOf = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 /**
@@ -97,7 +98,7 @@ const AGAIN_MS = 3 * 60 * 1000; // after a failed try, with Inicio left open
 /** Inicio's timers: the load one while something is loading or to be asked for; else, after a failed try, one that asks again later. */
 function inicioRoot(state, waiting) {
   const load = loadRoot(state, waiting);
-  return load.every || !(state.homeFailed || (state.worldsTried && mundosStale())) ? load : { every: { ms: AGAIN_MS, event: HOME_RETRY } };
+  return load.every || !(state.homeFailed || (state.worldsTried && mundosStale())) ? load : { every: { ms: AGAIN_MS, event: state.homeFailed ? HOME_RETRY : FILE_RETRY } };
 }
 
 /**
@@ -144,5 +145,5 @@ export function homeView(ctx, data, { section = "home", kind } = {}) {
     { type: "Column", key: "homeRows", gap: 24, padding: tv ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: tv ? rows : [navChips(section), ...rows] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) },
   ] };
-  return shell(ctx, { section, body, root: sectionRoot(state, section, !data && !failed), inset: false });
+  return shell(ctx, { section, body, root: sectionRoot(state, !data && !failed), inset: false });
 }

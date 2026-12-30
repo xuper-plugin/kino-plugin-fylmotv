@@ -972,18 +972,18 @@ function unseal(b642, key) {
   return JSON.parse(text2);
 }
 function check(id, doc) {
-  const bad2 = () => new Error("bad title file");
-  if (!doc || doc.v !== 1 || String(doc.i) !== id || !Number.isFinite(doc.sv) || !Array.isArray(doc.upsert) || doc.upsert.length > MAX_RECORDS) throw bad2();
+  const bad3 = () => new Error("bad title file");
+  if (!doc || doc.v !== 1 || String(doc.i) !== id || !Number.isFinite(doc.sv) || !Array.isArray(doc.upsert) || doc.upsert.length > MAX_RECORDS) throw bad3();
   const own = new RegExp(`^(t:${id}(:k\\d{1,4})?|[ve]:${id}:\\d{1,4})$`);
   const recs = doc.upsert.map((r) => {
-    if (!r || typeof r.id !== "string" || !own.test(r.id) || !r.data || typeof r.data !== "object") throw bad2();
+    if (!r || typeof r.id !== "string" || !own.test(r.id) || !r.data || typeof r.data !== "object") throw bad3();
     return { id: r.id, title: typeof r.title === "string" ? r.title : "", sort: Number.isFinite(r.sort) ? r.sort : Number(id), data: r.data };
   });
   const blocks = recs.filter((r) => r.id[0] !== "t");
   const prefix = blocks.length ? blocks[0].id[0] : "";
   const nums = new Set(blocks.map((r) => Number(r.id.slice(r.id.lastIndexOf(":") + 1))));
   const b0 = blocks.find((r) => r.id.endsWith(":0"));
-  if (!blocks.length || blocks.some((r) => r.id[0] !== prefix) || nums.size !== blocks.length || !Array.from(blocks, (_, j) => nums.has(j)).every(Boolean) || !b0 || typeof b0.data.sv !== "number") throw bad2();
+  if (!blocks.length || blocks.some((r) => r.id[0] !== prefix) || nums.size !== blocks.length || !Array.from(blocks, (_, j) => nums.has(j)).every(Boolean) || !b0 || typeof b0.data.sv !== "number") throw bad3();
   const field = prefix === "e" ? "eb" : "vb";
   const rest = recs.map((r) => r.id === `t:${id}` ? { ...r, data: { ...r.data, [field]: blocks.length } } : r).filter((r) => r !== b0);
   return { sv: doc.sv, prefix, field, n: blocks.length, recs: rest, b0 };
@@ -1626,6 +1626,7 @@ var MAX_ITEMS = 40;
 var MAX_ROWS = 4;
 var MAX_FRESH = 8;
 var mem = null;
+var bad = null;
 var str = (v) => typeof v === "string" && v ? v : void 0;
 var card2 = (c) => {
   if (!c || !/^[ms][^:]+$/.test(c.id) || !/^[ms]:.+$/.test(c.ref) || !str(c.title) || !str(c.poster)) return null;
@@ -1670,11 +1671,13 @@ function cleanMundos(d) {
 var parse2 = (b642) => cleanMundos(JSON.parse(kino.crypto.gunzip(b642)));
 function readMundos() {
   if (mem) return mem;
+  let b;
   try {
-    const b = kino.storage.get("mundos");
-    if (b) mem = parse2(b);
+    b = kino.storage.get("mundos");
+    if (b && b !== bad) mem = parse2(b);
   } catch {
   }
+  if (b && !mem) bad = b;
   return mem;
 }
 function mundosStale(now = Date.now()) {
@@ -2764,6 +2767,7 @@ var pinRow = () => ({ type: "Row", key: "home-pin", background: "surface", radiu
 ] });
 var HOME_TICK = "homeTick";
 var HOME_RETRY = "homeRetry";
+var FILE_RETRY = "homeFileRetry";
 var LOAD_MS = 1e3;
 var gen = (state) => {
   const n = Math.trunc(Number(state && state.homeGen));
@@ -2777,7 +2781,7 @@ var railSkeleton = (n) => ({ type: "Column", key: "skel" + n, gap: 8, children: 
   { type: "Skeleton", key: `skelT${n}`, shape: "line", width: 120 },
   { type: "Row", key: `skelR${n}`, gap: 12, children: [1, 2, 3].map((i) => ({ type: "Skeleton", key: `sk${n}c${i}`, shape: "card", flex: 1 })) }
 ] });
-var sectionRoot = (state, section3, waiting = false) => ({ ...loadRoot(state, waiting), ...section3 === "home" ? {} : { onBack: "nav.home" } });
+var sectionRoot = (state, waiting = false) => ({ ...loadRoot(state, waiting), onBack: "nav.home" });
 var pctOf = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 var thousands = (n, sep) => String(Math.max(0, Math.trunc(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 var importingRows = (state, { compact = false, slim: slim2 = false } = {}) => {
@@ -2821,7 +2825,7 @@ var importingRows = (state, { compact = false, slim: slim2 = false } = {}) => {
 var AGAIN_MS = 3 * 60 * 1e3;
 function inicioRoot(state, waiting) {
   const load = loadRoot(state, waiting);
-  return load.every || !(state.homeFailed || state.worldsTried && mundosStale()) ? load : { every: { ms: AGAIN_MS, event: HOME_RETRY } };
+  return load.every || !(state.homeFailed || state.worldsTried && mundosStale()) ? load : { every: { ms: AGAIN_MS, event: state.homeFailed ? HOME_RETRY : FILE_RETRY } };
 }
 function inicioView(ctx, data, { broken = false } = {}) {
   const c = caps(ctx);
@@ -2868,7 +2872,7 @@ function homeView(ctx, data, { section: section3 = "home", kind } = {}) {
     { type: "Column", key: "homeRows", gap: 24, padding: tv2 ? side : { ...side, top: 16 }, crossAxisAlignment: "stretch", children: tv2 ? rows2 : [navChips(section3), ...rows2] },
     { type: "Spacer", key: "homeEnd", h: snap(c.insets.bottom + 16) }
   ] };
-  return shell(ctx, { section: section3, body, root: sectionRoot(state, section3, !data && !failed), inset: false });
+  return shell(ctx, { section: section3, body, root: sectionRoot(state, !data && !failed), inset: false });
 }
 
 // src/explore.js
@@ -4292,7 +4296,7 @@ function tvHomeView(ctx, data, { section: section3 = "home", kind } = {}) {
     children: rows2
   };
   const banner = importingRows(ctx && ctx.state, { compact: true }).map((b) => ({ ...b, positioned: { top: NAV_CLEAR, right: 48 + c.insets.right, width: "30%" } }));
-  return shell(ctx, { section: section3, body: [info2, list3, ...banner], back, root: sectionRoot(state, section3), inset: false });
+  return shell(ctx, { section: section3, body: [info2, list3, ...banner], back, root: sectionRoot(state), inset: false });
 }
 
 // src/ui/section.js
@@ -4326,7 +4330,7 @@ function sectionData(data, key) {
   }
   return { ...data, rows: rows2, fresh: mix.filter((c) => c.backdrop), noMoods: true };
 }
-var emptyView = (ctx, section3) => shell(ctx, { section: section3, root: sectionRoot(ctx && ctx.state, section3), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
+var emptyView = (ctx, section3) => shell(ctx, { section: section3, root: sectionRoot(ctx && ctx.state), body: { type: "Column", key: "sectionEmpty", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", padding: 24, gap: 8, children: [
   { type: "Text", key: "sectionEmptyText", style: "h5", textAlign: "center", ...twin8("Todav\xEDa no hay t\xEDtulos aqu\xED.", "No titles here yet.") },
   { type: "Text", key: "sectionEmptyHint", style: "caption", color: "muted", textAlign: "center", ...twin8("Vuelve cuando termine de importarse el cat\xE1logo.", "Come back when the catalog has finished importing.") }
 ] } });
@@ -4347,13 +4351,12 @@ function seenView(ctx, data) {
   const side = { top: 0, bottom: 0, start: sp(16 + c.insets.left), end: sp(16 + c.insets.right) };
   const content = !data ? [{ type: "Skeleton", key: "seenSkeleton", shape: "block", height: 160 }] : !items2.length ? [{ type: "Text", key: "seenEmpty", color: "muted", ...twin8("A\xFAn no has visto nada. Lo que reproduzcas aparece aqu\xED.", "You have not watched anything yet. What you play shows up here.") }] : [{ type: "titleGrid", key: "seenGrid", items: items2, columns: tv2 ? 6 : 3, flex: 1, done: true }];
   const body = { type: "Column", key: "seenPage", flex: 1, gap: 12, padding: side, children: [...importingRows(state), heading3, ...content] };
-  return shell(ctx, { section: "seen", body, root: sectionRoot(state, "seen", !data && state.homeFailed !== true) });
+  return shell(ctx, { section: "seen", body, root: sectionRoot(state, !data && state.homeFailed !== true) });
 }
 var CACHE_MAX = 24;
 var cache = /* @__PURE__ */ new Map();
 var dataVersion = (data) => data ? JSON.stringify([data.at, data.cat, data.cur, data.seenAt, data.hidden, Object.keys(data.logo || {}).length]) : "none";
 var cacheKey = (ctx, section3, data) => JSON.stringify([section3, ctx && ctx.device || "phone", caps(ctx), dataVersion(data)]);
-var clearTreeCache = () => cache.clear();
 function sectionTree(ctx, data, section3) {
   if (section3 !== "home" && section3 !== "seen" && !KIND[section3] && !CAT_RE.test(section3)) section3 = "home";
   const build = () => section3 === "home" ? (ctx && ctx.device) === "tv" ? tvHomeView(ctx, data) : homeView(ctx, data) : section3 === "seen" ? seenView(ctx, data) : sectionView(ctx, data, section3);
@@ -4856,7 +4859,7 @@ async function resolvePublicIptv(mediaId) {
 }
 
 // src/live/tunein.js
-var bad = (u) => !/^https?:\/\//i.test(u) || /cdn-cms\.tunein\.com/i.test(u);
+var bad2 = (u) => !/^https?:\/\//i.test(u) || /cdn-cms\.tunein\.com/i.test(u);
 function firstUrl(text2) {
   const t2 = String(text2 || "").trim();
   if (t2.startsWith("{")) {
@@ -4872,11 +4875,11 @@ async function resolveRadio(id) {
     const r = await kino.fetch(`https://opml.radiotime.com/Tune.ashx?id=${encodeURIComponent(id)}&formats=mp3,aac&render=json`, { timeoutMs: 8e3 });
     if (!r || !r.ok) return null;
     let url = firstUrl(await r.text());
-    if (url && /\.(pls|m3u)(\?|$)/i.test(url) && !bad(url)) {
+    if (url && /\.(pls|m3u)(\?|$)/i.test(url) && !bad2(url)) {
       const p = await kino.fetch(url, { timeoutMs: 8e3 });
       url = p && p.ok ? firstUrl(await p.text()) : null;
     }
-    if (!url || bad(url)) return null;
+    if (!url || bad2(url)) return null;
     return { url, mime: /\.m3u8(\?|$)/i.test(url) ? "application/x-mpegURL" : "audio/mpeg", label: id, expiresInSeconds: 3600 };
   } catch {
     return null;
@@ -4920,7 +4923,7 @@ function menuView(ctx) {
     { type: "Text", key: "menuTitle", style: "h4", bold: true, padding: { x: 16, y: 8 }, ...twin12("Men\xFA", "Menu") },
     ...SECTIONS.map((s) => tile3("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
     // "Los mundos" leaves Inicio without the Reload button: it lives here
-    ...(ctx && ctx.device) !== "tv" ? [tile3("menu-refresh", "refresh", "Recargar cat\xE1logo", "Reload catalog", "refreshCatalog", false)] : [],
+    tile3("menu-refresh", "refresh", "Recargar cat\xE1logo", "Reload catalog", "refreshCatalog", false),
     tile3("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false)
   ] };
   return shell(ctx, { section: "menu", body, root: { onBack: "nav." + from } });
@@ -5786,7 +5789,6 @@ async function screenEvent(ev) {
           kino.storage.set("pinAsked", "1");
         } catch {
         }
-        clearTreeCache();
         return name === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } };
       }
       case "open": {
@@ -5927,6 +5929,8 @@ async function screenEvent(ev) {
           return { state: { ...w, homeLoad: false, homeFailed: true } };
         }
       }
+      case FILE_RETRY:
+        return { state: { worldsTried: false, homeGen: nextHomeGen(ev && ev.state) } };
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, worldsTried: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": {
@@ -5989,8 +5993,8 @@ async function screenEvent(ev) {
           const out = await navigate(ev, sec);
           return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !await ensureLive(sec) } };
         }
-        if (name === "nav.home" && ev.device === "tv" && ev.state && ev.state.section === "world") {
-          const backTo = ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
+        if (name === "nav.home" && ev.device === "tv" && ev.state && (ev.state.section === "world" || ev.state.section === "col")) {
+          const backTo = ev.state.section === "col" ? "wtCol-" + ev.state.col : ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
           return { ...out, state: { ...out.state, backTo }, focus: backTo };
         }
         if (navSection(name)) return navigate(ev, navSection(name));

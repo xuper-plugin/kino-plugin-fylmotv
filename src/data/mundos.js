@@ -7,7 +7,7 @@ import { yearOf } from "./rows.js";
 const URL = "https://github.com/xuper-plugin/kino-plugin-fylmotv/releases/download/catalog/mundos.json.gz";
 const STALE_MS = 6 * 3600 * 1000;
 const MIN_ROW = 6, MIN_DAY = 8, MAX_ITEMS = 40, MAX_ROWS = 4, MAX_FRESH = 8;
-let mem = null;
+let mem = null, bad = null; // bad: the stored text that did not read, so it is unpacked once
 
 const str = (v) => (typeof v === "string" && v ? v : undefined);
 const card = (c) => {
@@ -47,7 +47,9 @@ const parse = (b64) => cleanMundos(JSON.parse(kino.crypto.gunzip(b64)));
 /** What is kept (memory, else the stored copy), no network (for the pure view). */
 export function readMundos() {
   if (mem) return mem;
-  try { const b = kino.storage.get("mundos"); if (b) mem = parse(b); } catch { /* no copy, or a broken one */ }
+  let b;
+  try { b = kino.storage.get("mundos"); if (b && b !== bad) mem = parse(b); } catch { /* no copy, or a broken one */ }
+  if (b && !mem) bad = b;
   return mem;
 }
 /** Whether the file should be asked for: no copy that reads (none, damaged, refused), or one kept more than 6 h ago. */
@@ -120,4 +122,4 @@ export function mundosFromRows(data) {
   return { plain: true, fresh: [], daily: [], worlds, loose, hero };
 }
 /** Forgets the copy in memory (tests). */
-export const clearMundos = () => { mem = null; };
+export const clearMundos = () => { mem = bad = null; };

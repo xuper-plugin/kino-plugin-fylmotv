@@ -26,8 +26,8 @@ import { supportNode, RESOLVER_REPO } from "./std/view.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { caps } from "./ui/caps.js";
 import { navSection, isSection } from "./ui/shell.js";
-import { HOME_TICK, HOME_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO, inicioView } from "./ui/home.js";
-import { sectionTree, clearTreeCache } from "./ui/section.js";
+import { HOME_TICK, HOME_RETRY, FILE_RETRY, isHomeTick, nextHomeGen, PIN_YES, PIN_NO, inicioView } from "./ui/home.js";
+import { sectionTree } from "./ui/section.js";
 import { ensureLive, ensureLivePreview, norm as normLive, liveCats, adultCat, nativeList } from "./live/live.js";
 import { liveView } from "./live/livepage.js";
 import { fourkView } from "./fourk/page.js";
@@ -894,7 +894,6 @@ export async function screenEvent(ev) {
       case PIN_YES:
       case PIN_NO: { // the "add FYLMOTV to your home screen" card (Inicio, phone): asked once; Add pins Kino's launcher shortcut
         try { kino.storage.set("pinAsked", "1"); } catch { /* no storage: the card stays */ }
-        clearTreeCache();
         return name === PIN_YES ? { state: { pinDone: 1 }, go: { addShortcut: true } } : { state: { pinDone: 1 } }; // a changed state redraws without the card
       }
       case "open": {
@@ -1007,6 +1006,8 @@ export async function screenEvent(ev) {
           return { state: { ...w, homeLoad: false, homeFailed: true } };
         }
       }
+      case FILE_RETRY: // a new timer name, as for Retry; worldsTried off makes the next tick ask for the file
+        return { state: { worldsTried: false, homeGen: nextHomeGen(ev && ev.state) } };
       case HOME_RETRY:
         return { state: { homeLoad: true, homeFailed: false, worldsTried: false, homeGen: nextHomeGen(ev && ev.state) } };
       case "liveTick": { // the timer of a live page with no list yet: loads it
@@ -1050,8 +1051,8 @@ export async function screenEvent(ev) {
           const out = await navigate(ev, sec);
           return { ...out, state: { ...out.state, liveQuery: "", liveCat: "", livePage: 0, liveFailed: !(await ensureLive(sec)) } };
         }
-        if (name === "nav.home" && ev.device === "tv" && ev.state && ev.state.section === "world") { // Back: the focus on what was open
-          const backTo = ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
+        if (name === "nav.home" && ev.device === "tv" && ev.state && (ev.state.section === "world" || ev.state.section === "col")) { // Back: the focus on what was open
+          const backTo = ev.state.section === "col" ? "wtCol-" + ev.state.col : ev.state.day ? "wDayAll" : "w-" + ev.state.world, out = await navigate(ev, "home");
           return { ...out, state: { ...out.state, backTo }, focus: backTo }; // backTo: the tree's autofocus wins over an answer's focus
         }
         if (navSection(name)) return navigate(ev, navSection(name));

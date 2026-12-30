@@ -162,7 +162,7 @@ test("without the file the TV's home is the design from the rows, with the timer
   store.clear(); clearMundos(); clearTreeCache(); file = null;
   const t = draw({});
   assert.ok(find(t, "tvPage") && find(t, "w-p_home_1") && !find(t, "tvRows") && t.every);
-  assert.equal(draw().every.event, "homeRetry");
+  assert.equal(draw().every.event, "homeFileRetry");
   file = full();
   assert.equal((await screenEvent({ name: "homeTick", state: {}, device: "tv" })).state.worldsTried, true);
   assert.ok(find(draw(), "tvPage"));
