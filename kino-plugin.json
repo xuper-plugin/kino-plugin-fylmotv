@@ -1,7 +1,7 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "telemetry": true,
   "apiVersion": 35,
   "entry": "plugin.js",
@@ -155,6 +155,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "0284a0fda8188647c74bd064f09cce03224138b10ee6c54814fd6dc933884397a1e7a0030be2a138ec1161d7762654d751b5f87f0ff0341d0bb963543c0d0503"
+    "value": "aab7dc6398fd4d588e6f1ba8f7d11ff821f69b48fb8b1191fcc978678f38b405b3f80b3298182cf0d1115a3006ba888e3602124b2fdc4fe57c6080243250e504"
   }
 }

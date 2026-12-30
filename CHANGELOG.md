@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+- Inicio is always "Los mundos": it loads with its own shapes in grey, and with no `mundos.json.gz` (first run, a failed download) it is built from the Home's rows. With nothing to show, the same page with one sentence and "Reintentar". The plain Home is gone
+- The kept copy no longer expires, and a damaged one is asked for again
+- "Recargar" in the TV menu too; back from a collection on the TV returns to its tile
+
 ## 1.6.0
 
 - The TV's home is "Los mundos" too: the newest of each world, the mosaic of worlds and a page per world. The focus opens on the main button and comes back to the title or world that was opened; no floating Telegram button there
