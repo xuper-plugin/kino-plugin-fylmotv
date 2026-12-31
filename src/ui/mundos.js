@@ -137,7 +137,7 @@ function daily(c, ok) {
 }
 
 /** What goes under the hero, in order. `data` is the home's (null while it loads). */
-function rows(m, data, ok, notes) {
+function rows(m, data, ok) {
   const by = (id) => (data ? data.rows.find((r) => r.id === id) : null);
   const rail = (id, opts) => { const r = by(id); return r && r.items.length ? [railNode(r, opts)] : []; };
   const pv = readLivePreview();
@@ -152,7 +152,6 @@ function rows(m, data, ok, notes) {
   return [
     ...rail("seen", { wide: true }),
     ...(m.worlds.length ? [mosaic(m.worlds)] : []),
-    ...notes,
     // from the plain rows: its mood tiles, and the rows no world could take
     ...(m.plain && data ? [moodsNode()] : []),
     ...(m.loose || []).map((r) => railNode(r)),
@@ -171,15 +170,15 @@ const scroll = (c, key, children) => ({ type: "SingleChildScrollView", key, ...(
   ...children, { type: "Spacer", key: key + "End", h: snap(c.insets.bottom + 16) }] });
 
 /**
- * The body of Inicio. `line`: the import's thin line, under the hero; `top`: what goes under the mosaic (the invite); `tail`: what stands for the
- * rows that are not in yet.
+ * The body of Inicio. `line`: the import's thin line, under the hero; `tail`: what stands for the rows that are
+ * not in yet.
  */
-export function worldsBody(ctx, m, data, { line = [], top = [], tail = [] } = {}) {
+export function worldsBody(ctx, m, data, { line = [], tail = [] } = {}) {
   const c = caps(ctx);
   const slides = m ? heroItems(m, data) : [];
   const { start, end } = sides(c);
   const head = !m ? (tail.length ? [] : [waitingHero()]) : slides.length ? [hero(slides)] : [];
-  const under = m ? rows(m, data, shown(), top) : tail.length ? [] : [mosaic(WAITING)];
+  const under = m ? rows(m, data, shown()) : tail.length ? [] : [mosaic(WAITING)];
   // a list: Kino draws only what shows. It loads four pictures at a time, first come first served: with every row drawn at once the
   // hero stayed grey for seconds. A list places no item across itself: a Column does it for the hero.
   return { type: "ListView", key: "home-scroll", ...(c.immersive ? { positioned: FILL } : { flex: 1 }), items: [

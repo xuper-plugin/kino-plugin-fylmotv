@@ -2,6 +2,7 @@
 // from marked, and Ajustes (the settings page lived in std's bar, which the Cine shell does not draw).
 import { shell, SECTIONS, sp } from "./shell.js";
 import { caps } from "./caps.js";
+import { PIN_TAP } from "./pin.js";
 
 const ICONS = { home: "home", "kind.m": "movie", "kind.s": "tv", "cat.1": "star", "cat.2": "heart", "cat.3": "info", "cat.4": "mood", "cat.5": "magic",
   explore: "filter_list", seen: "bookmark" };
@@ -21,6 +22,7 @@ export function menuView(ctx) {
     ...SECTIONS.map((s) => tile("menu-" + s.id, ICONS[s.id] || "list", s.label, s.labelEn, "nav." + s.id, s.id === from)),
     // "Los mundos" leaves Inicio without the Reload button: it lives here
     tile("menu-refresh", "refresh", "Recargar catálogo", "Reload catalog", "refreshCatalog", false),
+    ...(ctx && ctx.device === "tv" ? [] : [tile("menu-pin", "add", "Agregar a la pantalla de inicio", "Add to home screen", PIN_TAP, false)]),
     tile("menu-settings", "settings", "Ajustes", "Settings", "openSettings", false),
   ] };
   return shell(ctx, { section: "menu", body, root: { onBack: "nav." + from } });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4
+
+- The catalog starts to download right after the install, and goes on while the welcome is read
+- "Add to the home screen" is a window shown once (it was a card in the Home), and is always in the phone's menu
+
 ## 1.6.3
 
 - The catalog starts to download as soon as the plugin opens (part 1 before the lists), and a file of changes is applied in one pass over the lists instead of sorting them all again

@@ -142,10 +142,9 @@ test("hero: fresh with its pill and badge; fewer than 3 are filled with Tendenci
 test("Inicio's order, no chips, and within the limits with everything full", async () => {
   reset(); file = full(); await ensureMundos(); await ensureLivePreview(); await ensureColecciones();
   const state = { worldsTried: true, importing: true, importTotal: 10 };
-  globalThis.__realPin = true;
   const t = homeView(ctx(state), home());
   assert.equal(find(t, "home-scroll").type, "ListView");
-  assert.deepEqual(find(t, "home-scroll").items.map((n) => n.key), ["wBar", "wHeroRow", "importing", "rail-seen", "wMosaic", "home-pin", "wDaily", "rail-live_tv",
+  assert.deepEqual(find(t, "home-scroll").items.map((n) => n.key), ["wBar", "wHeroRow", "importing", "rail-seen", "wMosaic", "wDaily", "rail-live_tv",
     "rail-home_4", "rail-world_kdramas", "rail-world_anime", "rail-world_ghibli", "colecciones", "rail-live_radio", "rail-home_5", "home-scrollEnd"]);
   assert.ok(!nodes(t).some((n) => n.type === "Image" && n.onTap), "Kino takes no press on an Image");
   assert.equal(find(t, "wDayBgBox").onTap, "day." + dayOf(readMundos()).id);

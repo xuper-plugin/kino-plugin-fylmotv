@@ -1,5 +1,5 @@
 // The existing tests exercise the plugin as a supporter's: every kino a test installs reports a verified supporter, unless the
-// test sets globalThis.__realSupporter (the paywall tests do); and the home's "add to home screen" card as already answered, unless
+// test sets globalThis.__realSupporter (the paywall tests do); and the "add to home screen" window as already shown, unless
 // the test sets globalThis.__realPin.
 import { key } from "./helpers.mjs";
 let current;

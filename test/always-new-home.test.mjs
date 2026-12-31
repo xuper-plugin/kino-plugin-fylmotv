@@ -178,7 +178,6 @@ test("the fullest page from the rows", async () => {
   globalThis.kino.fetch = async (u) => (/colecciones/.test(u) ? gz(cols) : /live-/.test(u) ? gz({ v: 1, tv: channels, radio: channels.map((c, i) => ({ ...c, ref: "radio:" + i })) }) : { ok: false, status: 404 });
   await ensureColecciones(); await ensureLivePreview();
   globalThis.kino.fetch = was;
-  globalThis.__realPin = true;
   for (const device of ["phone", "tv"]) {
     const t = await screen(ctx(device, { worldsTried: true, importing: true, importPct: 3, tg: { fab: true, welcome: false, url: "https://t.me/a", img: P + "a.jpg" } }));
     console.log(`fullest ${device}: ${design(t, device, "fullest")} nodes`);
