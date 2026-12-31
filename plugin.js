@@ -905,23 +905,9 @@ function status() {
   const usable = have ? !stale || importing && n >= 2 : importing && ownKey(importBase) && n >= 2;
   return { ready: have, importing, cursor, total, titles: int(sGet(K.titles)), noSpace: sGet(K.noSpace) != null, usable, inPlace: importing && have };
 }
-var AHEAD_MS = 1500;
-var AHEAD_INDEX_MS = 3e3;
 function partsLeft() {
   const s = status();
   return !s.ready && nativeOn() && (!s.importing || s.cursor < s.total);
-}
-function importAhead() {
-  if (!partsLeft() || !(String(kino.appVersion) >= "1.1.2")) return;
-  (async () => {
-    if (!storedIndex() && !await ensureFresh({ timeoutMs: AHEAD_INDEX_MS, home: false })) return;
-    await step({ partsOnly: true, waitMs: 100, budgetMs: AHEAD_MS, indexTried: true });
-  })().catch((e) => {
-    try {
-      kino.log("import ahead failed: " + (e && (e.code || e.message) || e));
-    } catch {
-    }
-  });
 }
 
 // src/catalog/titlefile.js
@@ -5713,7 +5699,11 @@ async function screen(arg) {
   const device = c.device || "phone";
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
-  if (!settings && !isSupporter()) return partsLeft() && !state.aheadDone ? { ...paywallView(c), every: { ms: 1e3, event: "ahead", ...caps(c).steadyTimers ? { steady: true } : {} } } : paywallView(c);
+  if (!settings && !isSupporter()) return partsLeft() && !state.aheadDone ? {
+    ...paywallView(c),
+    every: { ms: 1e3, event: "ahead", ...caps(c).steadyTimers ? { steady: true } : {} },
+    ...caps(c).lifecycle ? { lifecycle: { ready: "ahead" } } : {}
+  } : paywallView(c);
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.syncing) return gateView2(state, device, "syncing", caps(c).steadyTimers);
     if (state.syncFailed) return gateView2(state, device, "failed");
@@ -6074,7 +6064,6 @@ async function setupStatus() {
   await null;
   const s = status();
   if (s.usable || readHome2()) return { ready: true };
-  importAhead();
   const T22 = isEs() ? T3.es : T3.en;
   const out = { ready: false, label: s.noSpace ? T22.noSpace : s.importing ? T22.preparing(Math.floor(progressNow() * 100)) : T22.setupMissing };
   if (s.importing && s.total) out.progress = progressNow();

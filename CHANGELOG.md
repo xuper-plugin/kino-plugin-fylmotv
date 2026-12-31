@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.5
+
+- The welcome shows at once after the install (1.6.4 made it wait about a second); the download starts with it
+
 ## 1.6.4
 
 - The catalog starts to download right after the install, and goes on while the welcome is read

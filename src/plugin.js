@@ -11,7 +11,7 @@
 //        browse:genre:c:<Category>:<name>) still answer
 // Docs: https://kinotvapp.github.io/kino-plugins/
 
-import { ensureFresh, step, status, importAhead, partsLeft, markRefreshDue, requestReinstall, hostScores } from "./catalog/sync.js";
+import { ensureFresh, step, status, partsLeft, markRefreshDue, requestReinstall, hostScores } from "./catalog/sync.js";
 import { FILE_TIMEOUT_MS } from "./catalog/release.js";
 import { ensureTitle } from "./catalog/titlefile.js";
 import { CATS, kindKey, merge } from "./catalog/lists.js";
@@ -772,7 +772,8 @@ export async function screen(arg) {
   const state = c.state || {};
   const settings = c.route && c.route.name === "settings";
   // the first import goes on while the person reads the welcome
-  if (!settings && !isSupporter()) return partsLeft() && !state.aheadDone ? { ...paywallView(c), every: { ms: 1000, event: "ahead", ...(caps(c).steadyTimers ? { steady: true } : {}) } } : paywallView(c);
+  if (!settings && !isSupporter()) return partsLeft() && !state.aheadDone ? { ...paywallView(c), every: { ms: 1000, event: "ahead", ...(caps(c).steadyTimers ? { steady: true } : {}) },
+    ...(caps(c).lifecycle ? { lifecycle: { ready: "ahead" } } : {}) } : paywallView(c);
   // Once the resolver is there, the catalog has to be prepared before anything can be listed.
   if (c.installed && c.installed[RESOLVER_REPO] && !settings) {
     if (state.syncing) return gateView(state, device, "syncing", caps(c).steadyTimers);
@@ -1083,7 +1084,6 @@ export async function setupStatus() {
   // Kino holds every call to the plugin until this says ready: the catalog is usable once part 1 is in (the rest comes in
   // behind the screen's rows)
   if (s.usable || readHome()) return { ready: true }; // a Home to draw (famili's, on a new install): the import goes on behind it
-  importAhead(); // Kino asks as soon as the plugin is installed: the catalog starts coming in behind the answer
   const T2 = isEs() ? T.es : T.en;
   const out = { ready: false, label: s.noSpace ? T2.noSpace : s.importing ? T2.preparing(Math.floor(progressNow() * 100)) : T2.setupMissing };
   if (s.importing && s.total) out.progress = progressNow();
