@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- The catalog starts to download as soon as the plugin opens (part 1 before the lists), and a file of changes is applied in one pass over the lists instead of sorting them all again
+
 ## 1.6.2
 
 - On the TV, back from a title opened in Películas, Series or any other row page returns to the card that opened it, not to the first one; the same for "Ver más", the top 10 and the moods

@@ -1,12 +1,17 @@
 {
   "id": "fylmotv",
   "name": "FYLMOTV",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "telemetry": true,
   "apiVersion": 35,
   "entry": "plugin.js",
   "icon": "icon.png",
-  "screenshots": ["previews/1.jpg", "previews/2.jpg", "previews/3.jpg", "previews/4.jpg"],
+  "screenshots": [
+    "previews/1.jpg",
+    "previews/2.jpg",
+    "previews/3.jpg",
+    "previews/4.jpg"
+  ],
   "description": "Películas y series de muchas fuentes en un solo catálogo que se actualiza solo.",
   "author": "xuper-plugin",
   "discoverable": true,
@@ -156,6 +161,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "2ab4df9698bce0dc8994675cf1377aff641896efd848f1e9b29e4c5f89d86e37a3242ea5f403e1891c42a07776cef550efdcf02a1a9f87289fb97dfe4ff66908"
+    "value": "ae0e1fef65358d20fbd89658af96dd3b9da8324e10eea66c0639bb51c7993fd6c051c94a1719ab462b59b9e6ab38fdd36eee10ce3204b4c626083648790ffb0b"
   }
 }
